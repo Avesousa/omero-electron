@@ -49,6 +49,8 @@ function makeFetch(state: { health: number | 'error'; products: number | 'error'
     if (url.endsWith('/api/products')) return pick(state.products, PRODUCTS)
     if (url.endsWith('/api/promotions')) return pick(state.promotions ?? state.products, PROMOS)
     if (url.endsWith('/api/business/config/mp_offline')) return pick(state.setting ?? state.products, { success: true, data: { key: 'mp_offline', value: 'true' } })
+    const cashKey = /\/api\/business\/config\/(cash_[a-z_]+)$/.exec(url)?.[1]
+    if (cashKey) return pick(state.setting ?? state.products, { success: true, data: { key: cashKey, value: null } })
     const scaleKey = /\/api\/business\/config\/(scale_[a-z_]+)$/.exec(url)?.[1]
     if (scaleKey) return pick(state.setting ?? state.products, { success: true, data: { key: scaleKey, value: scaleKey === 'scale_enabled' ? 'true' : null } })
     return new Response('nope', { status: 404 })
@@ -98,11 +100,19 @@ describe('sincronización periódica', () => {
       'https://backend.test/api/payment-methods/active',
       'https://backend.test/api/customers?onlyActive=true',
       'https://backend.test/api/customers/fields',
+      'https://backend.test/api/cash-set-aside-rules',
       'https://backend.test/api/business/config/scale_enabled',
       'https://backend.test/api/business/config/scale_brand',
       'https://backend.test/api/business/config/scale_barcode_templates',
       'https://backend.test/api/business/config/scale_amount_decimals',
       'https://backend.test/api/business/config/scale_weight_decimals',
+      'https://backend.test/api/business/config/cash_control_enabled',
+      'https://backend.test/api/business/config/cash_show_expected',
+      'https://backend.test/api/business/config/cash_difference_check_enabled',
+      'https://backend.test/api/business/config/cash_shortage_threshold',
+      'https://backend.test/api/business/config/cash_surplus_threshold',
+      'https://backend.test/api/business/config/cash_open_warning_hours',
+      'https://backend.test/api/business/config/cash_home_label',
     ])
     expect((fetchFn.mock.calls[0][1] as RequestInit).headers).toMatchObject({ Authorization: auth })
     expect(store.replaceProducts).toHaveBeenCalledWith(PRODUCTS.data, expect.any(Date), null)
@@ -152,7 +162,7 @@ describe('sincronización periódica', () => {
     const b = s.syncAll() // mientras el primero sigue en curso
     release()
     await Promise.all([a, b])
-    expect(fetchFn).toHaveBeenCalledTimes(11) // solo el primer sync: products, promotions, mp_offline, medios de pago, clientes (2) y las 5 claves de balanza
+    expect(fetchFn).toHaveBeenCalledTimes(19) // solo el primer sync: products, promotions, mp_offline, medios de pago, clientes (2), apartados, 5 claves de balanza y 7 de caja
     s.stop()
   })
 })
@@ -297,7 +307,8 @@ describe('configuración de negocio (mp_offline)', () => {
     await vi.advanceTimersByTimeAsync(INTERVAL)
     expect(store.upsertSetting).toHaveBeenCalledWith('scale_enabled', JSON.stringify({ key: 'scale_enabled', value: 'true' }), expect.any(Date), null)
     expect(store.upsertSetting).toHaveBeenCalledWith('scale_barcode_templates', JSON.stringify({ key: 'scale_barcode_templates', value: null }), expect.any(Date), null)
-    expect(store.upsertSetting).toHaveBeenCalledTimes(6)
+    expect(store.upsertSetting).toHaveBeenCalledWith('cash_control_enabled', JSON.stringify({ key: 'cash_control_enabled', value: null }), expect.any(Date), null)
+    expect(store.upsertSetting).toHaveBeenCalledTimes(13) // mp_offline, 5 de balanza y 7 de caja
     s.stop()
   })
 
@@ -533,7 +544,7 @@ describe('caché condicional (ETag) y delta de stock', () => {
       if (url.endsWith('/api/products')) return reply(state.products ?? ETAG.products, PRODUCTS)
       if (url.endsWith('/api/promotions')) return reply(ETAG.promotions, PROMOS)
       if (url.endsWith('/api/business/config/mp_offline')) return reply(ETAG.mp, { success: true, data: { key: 'mp_offline', value: 'true' } })
-      if (url.includes('/api/business/config/scale_')) return new Response(JSON.stringify({ success: true, data: { key: 'k', value: null } }), { status: 200 })
+      if (url.includes('/api/business/config/scale_') || url.includes('/api/business/config/cash_')) return new Response(JSON.stringify({ success: true, data: { key: 'k', value: null } }), { status: 200 })
       return new Response('nope', { status: 404 })
     })
     return { fn, calls }
@@ -557,7 +568,7 @@ describe('caché condicional (ETag) y delta de stock', () => {
     s.stop()
   }
   const mk = (fn: ReturnType<typeof vi.fn>, st: CatalogStore) => syncer(fn as never, () => st)
-  const syncCalls = (calls: Call[]) => calls.filter((c) => !c.url.includes('scale_') && !c.url.includes('payment') && !c.url.includes('customers'))
+  const syncCalls = (calls: Call[]) => calls.filter((c) => !c.url.includes('scale_') && !c.url.includes('cash') && !c.url.includes('payment') && !c.url.includes('customers'))
 
   it('primer ciclo (sin ETag guardado): sin If-None-Match, sin delta, y guarda el ETag del 200', async () => {
     const etags: Record<string, string | null> = {}

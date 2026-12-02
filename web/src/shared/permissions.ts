@@ -64,6 +64,13 @@ export const PERMISSIONS = [
   { code: 'POS_MERCADOPAGO_VER', module: 'Caja (POS)', scope: 'action', platformOnly: false },
   // Crédito/fiado: vender a crédito, listar clientes con deuda, alta rápida y cobrar desde la caja (backend V38)
   { code: 'POS_CREDITO_USAR', module: 'Caja (POS)', scope: 'action', platformOnly: false },
+  // Control de caja: iniciar la caja (tecla I o automática) y cerrarla desde el POS
+  { code: 'POS_CAJA_ABRIR', module: 'Caja (POS)', scope: 'action', platformOnly: false },
+  { code: 'POS_CAJA_CERRAR', module: 'Caja (POS)', scope: 'action', platformOnly: false },
+  // Cajas del admin: asientos, revisión de diferencias y correcciones
+  { code: 'CAJAS_VER', module: 'Cajas', scope: 'screen', platformOnly: false },
+  { code: 'CAJAS_REVISAR', module: 'Cajas', scope: 'action', platformOnly: false },
+  { code: 'CAJAS_CORREGIR', module: 'Cajas', scope: 'action', platformOnly: false },
   { code: 'CLIENTES_VER', module: 'Clientes', scope: 'screen', platformOnly: false },
   { code: 'CLIENTES_GESTIONAR', module: 'Clientes', scope: 'action', platformOnly: false },
   { code: 'NEGOCIOS_CROSS_TENANT_VER', module: 'Plataforma', scope: 'screen', platformOnly: true },

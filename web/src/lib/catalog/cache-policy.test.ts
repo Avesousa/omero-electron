@@ -17,6 +17,12 @@ describe('matchCatalogRoute', () => {
     expect(matchCatalogRoute('GET', '/api/promotions/', '')).toEqual({ kind: 'promotions' })
   })
 
+  it('apartados de caja: la lista se cachea; las demás rutas de caja no', () => {
+    expect(matchCatalogRoute('GET', '/api/cash-set-aside-rules', '')).toEqual({ kind: 'cashRules' })
+    expect(matchCatalogRoute('GET', '/api/cash-set-aside-rules/1', '')).toBeNull()
+    expect(matchCatalogRoute('GET', '/api/cash-sessions/current', '')).toBeNull()
+  })
+
   it('producto por código/código de barras/id numérico', () => {
     expect(matchCatalogRoute('GET', '/api/products/001', '')).toEqual({ kind: 'product', code: '001' })
     expect(matchCatalogRoute('GET', '/api/products/7791234567890', '')).toEqual({ kind: 'product', code: '7791234567890' })
