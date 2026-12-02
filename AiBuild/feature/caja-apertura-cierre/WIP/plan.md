@@ -1,5 +1,7 @@
 # Plan de tareas: Apertura y cierre de caja
 
+> **Actualizado 2026-11-28:** ver `api-contract.md` (manda sobre este documento): base `feature/redisenio-altas-compras`, Java 25 / Boot 4.1, migración **V52**.
+
 ## Metadata
 - **Fecha:** 2026-11-22
 - **Rama:** `feature/caja-apertura-cierre` (3 repos)

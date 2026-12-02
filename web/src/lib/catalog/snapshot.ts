@@ -21,6 +21,9 @@ export function parseEnvelopeData(text: string): unknown {
 /** Clave de `settings` donde se guarda la lista de medios de pago activos (la tabla ya existe: sin migración). */
 export const PAYMENT_METHODS_SETTING = 'payment_methods'
 
+/** Clave de `settings` de los apartados de caja (sin migración). */
+export const CASH_RULES_SETTING = 'cash_set_aside_rules'
+
 /** Claves de `settings` de la caché de clientes (crédito/fiado). Sin migración: la tabla ya existe. */
 export const CUSTOMERS_SETTING = 'customers'
 export const CUSTOMER_FIELDS_SETTING = 'customer_fields'
@@ -118,6 +121,11 @@ export function applyCatalogPayload(store: CatalogStore, route: CatalogRoute, te
       // Lista no vacía de medios con id y nombre; se guarda entera como una sola configuración.
       if (!Array.isArray(data) || data.length === 0 || !data.every(m => isObject(m) && typeof m.id === 'string' && typeof m.name === 'string')) return false
       store.upsertSetting(PAYMENT_METHODS_SETTING, JSON.stringify(data))
+      return true
+    case 'cashRules':
+      // Puede estar vacía (negocio sin apartados).
+      if (!Array.isArray(data) || !data.every(r => isObject(r) && typeof r.id === 'string')) return false
+      store.upsertSetting(CASH_RULES_SETTING, JSON.stringify(data))
       return true
     case 'customers': {
       // Lista de clientes activos (puede estar vacía: un negocio sin clientes es un estado válido). Se guarda entera y,

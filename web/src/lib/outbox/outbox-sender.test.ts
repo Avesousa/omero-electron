@@ -218,6 +218,23 @@ describe('reintentos con backoff', () => {
     expect(sender.state(TENANT).nextAttemptAt).toBe(new Date(T0.getTime() + 30_000).toISOString())
   })
 
+  it('un ítem trabado se saltea: lo demás sigue sin esperar y un envío nuevo no espera su reintento', async () => {
+    const flaky = store.enqueue({ type: 'SALE', payload: saleJson() }).row
+    const stuck = (id: string) => ({ clientId: id, status: 'REJECTED' as const, error: { code: 'INTERNAL_ERROR', message: 'boom' } })
+    fetchFn.mockResolvedValueOnce(ok([stuck(flaky.clientId)]))
+    sender.kick(TENANT)
+    await flush()
+    expect(sender.state(TENANT)).toMatchObject({ backend: 'offline', failures: 1 })
+
+    const next = store.enqueue({ type: 'SALE', payload: saleJson() }).row
+    fetchFn.mockResolvedValueOnce(ok([stuck(flaky.clientId), created(next.clientId)]))
+    sender.kick(TENANT) // sin forzar y sin que pase el tiempo
+    await flush()
+    expect(store.getByClientId(next.clientId)?.status).toBe('SENT')
+    expect(fetchFn).toHaveBeenCalledTimes(2)
+    expect(sender.state(TENANT)).toMatchObject({ backend: 'ok', failures: 1 })
+  })
+
   it('404 → backend "unsupported" (sigue reintentando con backoff)', async () => {
     store.enqueue({ type: 'SALE', payload: saleJson() })
     fetchFn.mockResolvedValueOnce(status(404))

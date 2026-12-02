@@ -1,5 +1,7 @@
 # Spec técnico: Apertura y cierre de caja
 
+> **Actualizado 2026-11-28:** ver `api-contract.md` (manda sobre este documento): base `feature/redisenio-altas-compras`, Java 25 / Boot 4.1, migración **V52**.
+
 ## Metadata
 - **Rama:** `feature/caja-apertura-cierre` en los 3 repos · worktrees `omeroShop/.wt/caja-{backend,admin,pos}`
 - **Base:** `origin/develop` (backend `dda69b3`, admin `5d80f37`, POS `1b050a6`)

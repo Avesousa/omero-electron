@@ -73,8 +73,9 @@ describe('pendingOutboxCount / logoutWarning', () => {
   })
 
   it('el aviso concuerda en singular y plural y aclara que NO se borra', () => {
-    expect(logoutWarning(1)).toContain('1 venta/gasto sin subir')
-    expect(logoutWarning(3)).toContain('3 ventas/gastos sin subir')
+    expect(logoutWarning(1)).toContain('1 operación sin subir')
+    expect(logoutWarning(1)).toContain('NO la borra')
+    expect(logoutWarning(3)).toContain('3 operaciones sin subir')
     expect(logoutWarning(2)).toContain('NO las borra')
   })
 })
