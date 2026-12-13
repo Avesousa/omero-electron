@@ -86,6 +86,19 @@ npm run check              # Electron: typecheck + tests (100 % en resolveBacken
 npm --prefix web run check # POS: typecheck + tests (umbral 85 % en runtime/backend-proxy)
 ```
 
+## ✅ Validar en la máquina
+
+Las validaciones de los PR y de beta ya no corren en GitHub Actions: en GitHub solo quedan las de producción.
+Antes de abrir o unir un PR, corré:
+
+```bash
+./scripts/validar.sh   # o: npm run validar
+```
+
+Instala dependencias de la raíz y de `web/`, corre `npm run check` en los dos y hace el build del POS. El workflow de GitHub que queda es el de instaladores, que corre solo con los tags de release (`v*.*.*`).
+
+Con `VALIDAR_SIN_INSTALAR=1` saltea la instalación de dependencias si ya las tenés.
+
 ## 🎮 Cómo usar el POS en Electron
 
 El flujo de ventas es idéntico al web:

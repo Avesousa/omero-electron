@@ -4,6 +4,7 @@
   "description": "Omero POS — Electron desktop wrapper (Next local en localhost:3000, proxy al backend de Railway)",
   "main": "dist/main/main.js",
   "scripts": {
+    "validar": "bash scripts/validar.sh",
     "dev": "electron .",
     "dev:web": "npm --prefix web run dev",
     "copy:html": "cp main/splash.html dist/main/splash.html",
