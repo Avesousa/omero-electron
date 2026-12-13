@@ -27,7 +27,9 @@ export const useKeyboard = (onKeyPress: (key: string) => void) => {
         'Backspace': 'Backspace',
         'NumpadMultiply': '*', 'Escape': 'Escape', 'Slash': '/', 'NumpadDivide': '/',
         'MetaLeft': 'Escape', 'MetaRight': 'Escape',
-        'Tab': 'Tab'
+        'Tab': 'Tab',
+        // I = Iniciar caja (control de caja)
+        'KeyI': 'i'
       }
 
       const mappedKey = keyMap[e.code] || e.key

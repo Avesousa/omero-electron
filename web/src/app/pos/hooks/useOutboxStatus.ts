@@ -10,7 +10,7 @@ export type OutboxItemStatus = 'PENDING' | 'SENT' | 'REVIEW' | 'FAILED'
 
 export interface OutboxItemView {
   clientId: string
-  type: 'SALE' | 'EXPENSE'
+  type: 'SALE' | 'EXPENSE' | 'CREDIT_COLLECTION' | 'CASH_SESSION_OPEN' | 'CASH_SESSION_CLOSING_START' | 'CASH_SESSION_CLOSE'
   status: OutboxItemStatus
   createdAt: string
   attempts: number
@@ -20,7 +20,16 @@ export interface OutboxItemView {
   dismissed: boolean
   /** Solo REVIEW: qué marcó el backend. */
   review: { status?: string; reasons?: string[]; items?: { productCode: string; problem: string }[] } | null
-  summary: { total?: number; itemCount?: number; products?: string[]; description?: string; amount?: number }
+  summary: {
+    total?: number
+    itemCount?: number
+    products?: string[]
+    description?: string
+    amount?: number
+    /** Caja. */
+    openingAmount?: number | null
+    countedCash?: number
+  }
 }
 
 export interface OutboxCountsView {

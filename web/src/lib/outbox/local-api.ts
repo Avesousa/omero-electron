@@ -85,6 +85,9 @@ function summarize(row: OutboxRow, tenantId: string): Record<string, unknown> {
       expectedDebt: p.expectedDebt ?? null,
     }
   }
+  if (row.type === 'CASH_SESSION_OPEN') return { openingAmount: p.openingAmount ?? null }
+  if (row.type === 'CASH_SESSION_CLOSING_START') return {}
+  if (row.type === 'CASH_SESSION_CLOSE') return { countedCash: p.countedCash }
   return { description: p.description, amount: p.amount }
 }
 

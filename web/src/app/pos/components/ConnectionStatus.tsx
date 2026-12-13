@@ -13,9 +13,9 @@ export function formatCacheAge(seconds: number): string {
 
 interface Props {
   status: ConnectionStatusState
-  /** Ventas/gastos guardados en esta caja y aún sin subir al backend. */
+  /** Operaciones guardadas en esta caja y aún sin subir al backend. */
   pendingCount: number
-  /** Ventas/gastos que el backend marcó para revisión o rechazó (los resuelve un administrador / se marcan como vistos). */
+  /** Operaciones que el backend marcó para revisión o rechazó (los resuelve un administrador / se marcan como vistos). */
   reviewCount?: number
   /** Abre la lista de pendientes / para revisar. */
   onOpenList?: () => void
@@ -77,7 +77,7 @@ export function ConnectionStatus({ status, pendingCount, reviewCount = 0, onOpen
           type="button"
           onClick={onOpenList}
           disabled={!onOpenList}
-          title="Ver ventas y gastos para revisar"
+          title="Ver las operaciones para revisar"
           className="pos-chip is-warn disabled:cursor-default"
         >
           {reviewCount} para revisar

@@ -38,7 +38,7 @@ describe('<OutboxListModal />', () => {
 
   it('cerrado no renderiza nada', () => {
     const { baseElement } = render(<OutboxListModal isOpen={false} onClose={vi.fn()} items={[item()]} onDismiss={vi.fn()} />)
-    expect(baseElement).not.toHaveTextContent('Ventas y gastos sin cerrar')
+    expect(baseElement).not.toHaveTextContent('Operaciones sin cerrar')
   })
 
   it('pendiente: resumen de la venta, estado e intentos', () => {

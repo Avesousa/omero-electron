@@ -14,6 +14,7 @@ export type CatalogRoute =
   | { kind: 'promotions' } // GET /api/promotions (lista completa, sin query)
   | { kind: 'setting'; key: string } // GET /api/business/config/{key} (p. ej. mp_offline)
   | { kind: 'paymentMethods' } // GET /api/payment-methods/active (medios del cobro; se guarda como setting `payment_methods`)
+  | { kind: 'cashRules' } // GET /api/cash-set-aside-rules (apartados de caja; setting `cash_set_aside_rules`)
   | { kind: 'customers' } // GET /api/customers?onlyActive=true (clientes activos con deuda; setting `customers`)
   | { kind: 'customerFields' } // GET /api/customers/fields (campos extra del cliente; setting `customer_fields`)
   | { kind: 'customerDetail'; id: string } // GET /api/customers/{uuid}/detail (setting `customer_detail_<uuid>`; solo al consultarse)

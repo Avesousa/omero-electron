@@ -3,7 +3,10 @@
  * Toda venta/gasto se guarda primero acá (SQLite, durable) y un sender los sube al backend en segundo plano.
  */
 
-export type OutboxType = 'SALE' | 'EXPENSE' | 'CREDIT_COLLECTION'
+/** Operaciones del ciclo de vida de una caja (contrato de caja §6). */
+export type CashOutboxType = 'CASH_SESSION_OPEN' | 'CASH_SESSION_CLOSING_START' | 'CASH_SESSION_CLOSE'
+
+export type OutboxType = 'SALE' | 'EXPENSE' | 'CREDIT_COLLECTION' | CashOutboxType
 
 /**
  * PENDING  = por enviar o reintentando
@@ -31,6 +34,8 @@ export interface OutboxRow {
   reviewJson: string | null
   error: string | null
   dismissedAt: string | null
+  /** JSON con datos SOLO locales que no viajan al backend (cierre de caja: restante y caja cerrada). */
+  localMeta: string | null
 }
 
 export interface OutboxCounts {
@@ -46,8 +51,9 @@ export interface EnqueueInput {
   /** ISO-8601; por defecto ahora. Para la importación de la cola vieja, la fecha original. */
   createdAt?: string
   sourceUserId?: string | null
-  /** Solo la importación de la cola vieja lo fija (id derivado estable); en el resto se genera un UUID v4. */
+  /** Lo fijan la importación de la cola vieja, el cobro de crédito y la caja (idempotencia); si no, UUID v4. */
   clientId?: string
+  localMeta?: string | null
 }
 
 export interface ListOptions {
