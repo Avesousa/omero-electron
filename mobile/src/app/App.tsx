@@ -11,6 +11,7 @@ import { ProductsScreen } from '../features/venta/ProductsScreen'
 import { SaleScreen } from '../features/venta/SaleScreen'
 import { startOutboxSync } from '../outbox'
 import { loadCatalogFromCache, refreshCatalog } from '../state/catalog'
+import { loadCashSession } from '../state/cashSession'
 import { bootSession, useSession } from '../state/session'
 import { Toast } from '../ui/Toast'
 import { AppShell } from './AppShell'
@@ -26,6 +27,7 @@ export function App() {
     if (status !== 'signed-in') return
     void loadCatalogFromCache().then(() => refreshCatalog())
     startOutboxSync()
+    void loadCashSession()
   }, [status])
 
   if (status === 'loading') {
