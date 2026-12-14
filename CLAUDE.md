@@ -491,3 +491,12 @@ Backend: ver `omero-backend/CLAUDE.md` ("Promociones v2"). Cada promo de `GET /a
 - **Escalones (VOLUME):** el producto se repite en `products` con distinto `minQuantity`; `lib/promotions/tiers.ts` → `pickTier` elige el más alto alcanzado y su precio rige para TODAS las unidades.
 - **Offline / allowlist:** la caché guarda el JSON crudo (los campos viajan solos); no hay rutas nuevas.
 - Tests: `lib/promotions/*.test.ts` y `hooks/__tests__/usePromotions.test.ts`, con `lib/__fixtures__/promo-cases.json` (copia del backend: mantener idéntico).
+
+
+## App de caja Android (`mobile/`)
+
+Proyecto aparte (Capacitor 9 + React 18 + Vite), habla directo con el backend (no usa el proxy de `web/`). Lógica de
+dominio copiada de `web/` en `mobile/src/domain`: si cambiás reglas de cantidad, balanza, promociones o caja en `web/`,
+revisá la copia. Rutas nuevas que llame la app → `DeviceScopeFilter` del backend y `mobile/src/api/allowlist.contract.test.ts`.
+`npm install` usa `legacy-peer-deps` (`mobile/.npmrc`); el CLI de Capacitor pide Node 24+. Ver `mobile/README.md` y
+`AiBuild/feature/caja-android/`.

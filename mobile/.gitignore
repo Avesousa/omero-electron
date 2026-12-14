@@ -1,0 +1,13 @@
+node_modules
+dist
+release
+.env
+.env.local
+android/app/build
+android/build
+android/.gradle
+android/local.properties
+android/app/release
+*.keystore
+*.jks
+tsconfig.tsbuildinfo
