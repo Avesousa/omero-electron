@@ -1,5 +1,5 @@
 import { Device } from '@capacitor/device'
-import { APP_VERSION, DEVICE_PLATFORM } from '../config'
+import { APP_VERSION, devicePlatform } from '../config'
 import { prefGet, prefSet } from './prefs'
 
 export interface DeviceInfoPayload {
@@ -30,7 +30,7 @@ export async function getDeviceId(): Promise<string> {
 
 export async function getDeviceInfo(): Promise<DeviceInfoPayload> {
   const deviceId = await getDeviceId()
-  let model = 'Android'
+  let model = 'sin nombre'
   try {
     const info = await Device.getInfo()
     model = [info.manufacturer, info.model].filter(Boolean).join(' ') || model
@@ -38,5 +38,5 @@ export async function getDeviceInfo(): Promise<DeviceInfoPayload> {
     /* navegador de desarrollo */
   }
   const prefix = import.meta.env.VITE_DEVICE_NAME_PREFIX ?? 'Celular'
-  return { deviceId, name: `${prefix} ${model}`.slice(0, 100), platform: DEVICE_PLATFORM, appVersion: APP_VERSION }
+  return { deviceId, name: `${prefix} ${model}`.slice(0, 100), platform: devicePlatform(), appVersion: APP_VERSION }
 }
