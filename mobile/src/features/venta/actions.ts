@@ -3,7 +3,7 @@ import { findByCode } from '../../domain/catalog'
 import type { Product } from '../../domain/types'
 import { failure, success } from '../../native/haptics'
 import { useCart } from '../../state/cart'
-import { refreshCatalog, useCatalog } from '../../state/catalog'
+import { fetchProductByCode, refreshCatalog, useCatalog } from '../../state/catalog'
 import { toast } from '../../ui/Toast'
 import { freePriceProduct, resolveCode, unitStockProblem } from './saleLogic'
 import { useScaleConfig } from './scaleConfig'
@@ -71,6 +71,8 @@ export async function addByCode(code: string, ui: AddUi, retried = false): Promi
       }
       return fail(`${r.product.name} no tiene stock`)
     case 'not-found':
+      // Puede ser un producto cargado recién en la web: se busca una vez en el servidor antes de avisar.
+      if (!retried && (await fetchProductByCode(r.code))) return addByCode(code, ui, true)
       return fail(products.length ? `No encontramos el código ${r.code}` : 'Todavía no hay productos cargados. Actualizalos desde el menú.')
     case 'error':
       return fail(r.message)
