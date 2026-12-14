@@ -3,6 +3,7 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { BiometricOffer } from '../features/auth/BiometricOffer'
 import { LockScreen } from '../features/auth/LockScreen'
 import { CashScreen } from '../features/caja/CashScreen'
+import { CheckoutScreen } from '../features/cobro/CheckoutScreen'
 import { LoginScreen } from '../features/auth/LoginScreen'
 import { MenuScreen } from '../features/MenuScreen'
 import { RegisterScreen } from '../features/auth/RegisterScreen'
@@ -51,6 +52,8 @@ export function App() {
             <Route path="/caja" element={<CashScreen />} />
             <Route path="/menu" element={<MenuScreen />} />
           </Route>
+          {/* Cobro a pantalla completa, sin el menú de abajo. */}
+          <Route path="/cobrar" element={<CheckoutScreen />} />
           <Route path="*" element={<Navigate to="/vender" replace />} />
         </Routes>
         </>
