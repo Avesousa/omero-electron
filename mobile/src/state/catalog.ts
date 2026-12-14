@@ -35,3 +35,28 @@ export async function refreshCatalog(): Promise<boolean> {
   await prefSet(CACHE_KEY, { products, at })
   return true
 }
+
+/** Pone o reemplaza un producto en el catálogo del celular (por id) y guarda el caché. */
+export async function upsertProduct(product: Product): Promise<void> {
+  const current = useCatalog.getState().products
+  const i = current.findIndex(p => p.id === product.id)
+  const products = i >= 0 ? current.map((p, j) => (j === i ? product : p)) : [...current, product]
+  const at = useCatalog.getState().loadedAt ?? Date.now()
+  useCatalog.setState({ products })
+  await prefSet(CACHE_KEY, { products, at })
+}
+
+/**
+ * Busca en el servidor un código que no está en el celular (por ejemplo, un producto cargado recién en la web).
+ * Si existe, lo suma al catálogo del celular. Devuelve el producto, o null si no existe o no hay conexión.
+ */
+export async function fetchProductByCode(code: string): Promise<Product | null> {
+  const c = code.trim()
+  if (!c) return null
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const r = await api<any>(`/api/products/${encodeURIComponent(c)}`, { timeoutMs: 8_000 })
+  if (!r.ok || !r.data) return null
+  const product = transformProduct(r.data)
+  await upsertProduct(product)
+  return product
+}
