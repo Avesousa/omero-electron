@@ -15,6 +15,9 @@ import { loadCashSession } from '../state/cashSession'
 import { bootSession, useSession } from '../state/session'
 import { Toast } from '../ui/Toast'
 import { AppShell } from './AppShell'
+import { installSessionHooks } from './sessionHooks'
+
+installSessionHooks()
 
 export function App() {
   const status = useSession(s => s.status)

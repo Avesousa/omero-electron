@@ -13,6 +13,16 @@ import { secureGet, secureRemove, secureSet } from '../native/secureStore'
  */
 const SECRET_KEY = 'device.secret'
 const USER_KEY = 'session.user'
+/** Último negocio que entró en este celular. No se borra al cerrar sesión: sirve para notar que entra otro. */
+const LAST_TENANT_KEY = 'session.lastTenantId'
+
+let onBusinessChange: (() => Promise<void>) | null = null
+let onSignOut: (() => void) | null = null
+/** La app registra qué limpiar cuando entra otro negocio (datos guardados del anterior) y al cerrar sesión. */
+export function setSessionHooks(hooks: { businessChange(): Promise<void>; signOut(): void }): void {
+  onBusinessChange = hooks.businessChange
+  onSignOut = hooks.signOut
+}
 
 /** locked = hay caja guardada pero la app espera la huella / Face ID para entrar. */
 export type SessionStatus = 'loading' | 'signed-out' | 'locked' | 'signed-in'
@@ -29,6 +39,12 @@ export const useSession = create<SessionState>(() => ({ status: 'loading', user:
 const set = useSession.setState
 
 async function persist(r: { accessToken: string; user: UserDetail; deviceSecret?: string | null }) {
+  const last = await prefGet<string>(LAST_TENANT_KEY)
+  if (last !== r.user.tenantId) {
+    // Entra otro negocio: nada del anterior (productos, caja, medios de pago) puede quedar a la vista.
+    if (last) await onBusinessChange?.()
+    await prefSet(LAST_TENANT_KEY, r.user.tenantId)
+  }
   if (r.deviceSecret) await secureSet(SECRET_KEY, r.deviceSecret)
   await prefSet(USER_KEY, r.user)
   set({ status: 'signed-in', user: r.user, token: r.accessToken, lostReason: null })
@@ -143,6 +159,7 @@ export async function logout(): Promise<void> {
   await secureRemove(SECRET_KEY)
   await prefRemove(USER_KEY)
   set({ status: 'signed-out', user: null, token: null, lostReason: null })
+  onSignOut?.()
 }
 
 export const hasPermission = (perm: string): boolean => {

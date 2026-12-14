@@ -18,3 +18,7 @@ export async function prefSet(key: string, value: unknown): Promise<void> {
 export async function prefRemove(key: string): Promise<void> {
   await Preferences.remove({ key })
 }
+
+export async function prefKeys(): Promise<string[]> {
+  return (await Preferences.keys()).keys
+}
