@@ -20,7 +20,9 @@
     "check": "npm run typecheck && npm run test:coverage",
     "fetch:native": "node scripts/fetch-native.mjs",
     "verify:native": "node scripts/verify-native.mjs",
-    "verify:safestorage": "tsc && electron scripts/verify-safestorage.cjs"
+    "verify:safestorage": "tsc && electron scripts/verify-safestorage.cjs",
+    "demo": "node mock/demo.mjs",
+    "demo:pago": "node mock/notify.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.13.6",
