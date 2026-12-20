@@ -7,7 +7,7 @@
 import { apiFetch, type ApiResult } from '@/lib/apiClient'
 import { CASH_OFFLINE_MESSAGE, cashError } from './cashErrors'
 import type {
-  CashSession, CashSummary, CloseSessionRequest, CloseSessionResponse, CurrentSessions, OpenSessionRequest, SetAsideRule,
+  CashFund, CashSession, CashSummary, CloseSessionRequest, CloseSessionResponse, CurrentSessions, OpenSessionRequest,
   StartClosingRequest,
 } from './types'
 
@@ -46,6 +46,7 @@ export function closeCashSession(sessionId: string, request: CloseSessionRequest
   return call(`/api/cash-sessions/${id}/closing`, 'No se pudo confirmar el cierre.', post(request))
 }
 
-export function fetchSetAsideRules(): Promise<ApiResult<SetAsideRule[]>> {
-  return call('/api/cash-set-aside-rules', 'No se pudieron cargar los apartados.')
+/** Fondos del negocio (los lee el cierre con `POS_CAJA_CERRAR`); sin conexión el servidor local los sirve de su caché. */
+export function fetchCashFunds(): Promise<ApiResult<CashFund[]>> {
+  return call('/api/cash-funds', 'No se pudieron cargar los fondos.')
 }

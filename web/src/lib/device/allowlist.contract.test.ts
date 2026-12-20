@@ -46,7 +46,7 @@ export const POS_ALLOWLIST: Rule[] = [
   { method: 'GET', pattern: '/api/cash-sessions/*/summary' },
   { method: 'POST', pattern: '/api/cash-sessions/*/closing/start' },
   { method: 'POST', pattern: '/api/cash-sessions/*/closing' },
-  { method: 'GET', pattern: '/api/cash-set-aside-rules' },
+  { method: 'GET', pattern: '/api/cash-funds' },
   { method: 'POST', pattern: '/api/auth/**' },
   // Público (sin token, no pasa por el scope filter del backend): ¿el negocio ofrece login con clave numérica?
   { method: 'GET', pattern: '/api/auth/login-options/*' },
@@ -128,10 +128,10 @@ describe('extractRoutes / matcher (el detector funciona)', () => {
   })
 
   it('caja: solo las rutas del POS; revisión, corrección, asientos, terminales y backfill quedan fuera', () => {
-    for (const ok of ['/api/cash-sessions', '/api/cash-sessions/current', '/api/cash-sessions/abc-123/summary', '/api/cash-sessions/abc-123/closing/start', '/api/cash-sessions/abc-123/closing', '/api/cash-set-aside-rules']) {
+    for (const ok of ['/api/cash-sessions', '/api/cash-sessions/current', '/api/cash-sessions/abc-123/summary', '/api/cash-sessions/abc-123/closing/start', '/api/cash-sessions/abc-123/closing', '/api/cash-funds']) {
       expect(isAllowed(ok), ok).toBe(true)
     }
-    for (const no of ['/api/cash-sessions/abc-123', '/api/cash-sessions/abc-123/review', '/api/cash-sessions/review/count', '/api/cash-sessions/a/b/summary', '/api/cash-ledger', '/api/cash-ledger/export', '/api/terminals', '/api/cash-set-aside-rules/1', '/api/cash-movements/unallocated-purchases']) {
+    for (const no of ['/api/cash-sessions/abc-123', '/api/cash-sessions/abc-123/review', '/api/cash-sessions/review/count', '/api/cash-sessions/a/b/summary', '/api/cash-ledger', '/api/cash-ledger/export', '/api/terminals', '/api/cash-funds/1', '/api/cash-movements/unallocated-purchases']) {
       expect(isAllowed(no), no).toBe(false)
     }
   })
@@ -155,7 +155,7 @@ describe('contrato: todo lo que llama el POS está en la lista blanca de la caja
 
   it('el escáner encontró las llamadas conocidas del POS (no está ciego)', () => {
     for (const known of ['/api/products', '/api/promotions', '/api/sales', '/api/expenses', '/api/sync/batch', '/api/mercadopago/events', '/api/dashboard/daily-summary',
-      '/api/cash-sessions', '/api/cash-sessions/current', '/api/cash-sessions/*/summary', '/api/cash-sessions/*/closing/start', '/api/cash-sessions/*/closing', '/api/cash-set-aside-rules']) {
+      '/api/cash-sessions', '/api/cash-sessions/current', '/api/cash-sessions/*/summary', '/api/cash-sessions/*/closing/start', '/api/cash-sessions/*/closing', '/api/cash-funds']) {
       expect([...routes.keys()], known).toContain(known)
     }
   })

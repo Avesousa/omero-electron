@@ -3,7 +3,7 @@ import { adjustCustomersBody } from '../customers/customers-adjust'
 import { adjustStockBody } from '../outbox/stock-adjust'
 import { matchCatalogRoute } from './cache-policy'
 import { parseProductsEtag, withStockVersion } from './etag'
-import { applyCatalogPayload, CASH_RULES_SETTING, CUSTOMER_FIELDS_SETTING, CUSTOMERS_SETTING, customerDetailKey, etagKeyOf, itemBody, listBody, parseStockDelta, PAYMENT_METHODS_SETTING, storedValidatorOf } from './snapshot'
+import { applyCatalogPayload, CASH_FUNDS_SETTING, CUSTOMER_FIELDS_SETTING, CUSTOMERS_SETTING, customerDetailKey, etagKeyOf, itemBody, listBody, parseStockDelta, PAYMENT_METHODS_SETTING, storedValidatorOf } from './snapshot'
 import { getCatalogStore } from './store-registry'
 import { rememberSession } from '../outbox/outbox-runtime'
 import { permissionsFromAuthHeader, tenantFromAuthHeader } from './tenant'
@@ -100,15 +100,15 @@ function serveFromCache(
       syncedAt = setting.syncedAt
       break
     }
-    case 'cashRules':
+    case 'cashFunds':
     case 'customers':
     case 'customerFields':
     case 'customerDetail': {
       // Clientes (crédito/fiado): lista y detalle se guardan como configuración; el detalle solo existe si se consultó antes.
-      // Los apartados de caja, igual.
+      // Los fondos de caja, igual.
       const key =
-        route.kind === 'cashRules'
-          ? CASH_RULES_SETTING
+        route.kind === 'cashFunds'
+          ? CASH_FUNDS_SETTING
           : route.kind === 'customers' ? CUSTOMERS_SETTING : route.kind === 'customerFields' ? CUSTOMER_FIELDS_SETTING : customerDetailKey(route.id)
       const setting = store.getSetting(key)
       if (!setting) return null

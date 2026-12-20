@@ -32,7 +32,10 @@ const backend = {
   asked: [] as string[],
   onSummary: null as null | (() => void),
 }
-const RULES = [{ id: 'r1', name: 'Cigarrillos', scope: 'BUSINESS', businessId: 'kiosco', categoryId: null, targetName: 'Kiosco', base: 'COST', percent: null, showInSummary: true, active: true, sortOrder: 1 }]
+const FUNDS = [{
+  id: 'r1', name: 'Cigarrillos', kind: 'SAVINGS', systemKey: null, scope: 'BUSINESS', businessId: 'kiosco', categoryId: null, targetName: 'Kiosco',
+  base: 'COST', percent: null, fixedAmount: null, collectedBasis: 'ALL', reserveMp: false, atClosing: true, showInSummary: true, active: true, sortOrder: 1,
+}]
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url!, 'http://backend')
@@ -41,7 +44,7 @@ const server = http.createServer((req, res) => {
     const json = (status: number, body: unknown) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)) }
     // Los envíos quedan pendientes: la caja "no logra subir" en estos tests.
     if (backend.down || url.pathname === '/api/sync/batch') return json(503, { success: false })
-    if (url.pathname === '/api/cash-set-aside-rules') return json(200, { success: true, data: RULES })
+    if (url.pathname === '/api/cash-funds') return json(200, { success: true, data: FUNDS })
     if (url.pathname.endsWith('/summary')) {
       backend.asked.push(url.pathname)
       backend.onSummary?.()
@@ -106,7 +109,8 @@ const serverSummary = (id: string, extra: Partial<CashSummary> = {}): CashSummar
 describe('sin conexión', () => {
   it('caja nacida en este equipo: se calcula completa con el outbox', async () => {
     catalog('payment_methods', [{ id: CASH, name: 'Efectivo', kind: 'CASH', color: 'green' }])
-    catalog('cash_set_aside_rules', [])
+    catalog('cash_funds', [])
+    catalog('cash_funds_enabled', { key: 'cash_funds_enabled', value: 'true' })
     const a = randomUUID()
     await open(a, { openingAmount: 1000, kind: 'MANUAL' })
     await sell(a, 300)
@@ -128,19 +132,31 @@ describe('sin conexión', () => {
     expect((await summary(a)).data.local).toMatchObject({ incomplete: true, snapshotAt: null })
   })
 
-  it('apartados sin conexión: reglas pedidas antes con conexión + productos cacheados', async () => {
+  it('fondos sin conexión: lista pedida antes con conexión + productos cacheados', async () => {
     backend.down = false
-    expect((await call('GET', '/api/cash-set-aside-rules')).data).toEqual(RULES)
+    expect((await call('GET', '/api/cash-funds')).data).toEqual(FUNDS)
     backend.down = true
-    const cached = await call('GET', '/api/cash-set-aside-rules')
-    expect(cached).toMatchObject({ cache: 'hit', data: RULES })
+    const cached = await call('GET', '/api/cash-funds')
+    expect(cached).toMatchObject({ cache: 'hit', data: FUNDS })
+    catalog('cash_funds_enabled', { key: 'cash_funds_enabled', value: 'true' })
     getCatalogStore(TENANT)!.replaceProducts([{ id: 1, code: '001', costPrice: 60, categoryId: 'c', category: { businessId: 'kiosco' } } as never])
     const a = randomUUID()
     await open(a)
     await sell(a, 100)
-    expect((await summary(a)).data.setAsides).toEqual([
-      expect.objectContaining({ ruleId: 'r1', saleTotal: 100, costTotal: 60, suggestedAmount: 60, showInSummary: true }),
-    ])
+    const s = (await summary(a)).data
+    expect(s.fundsEnabled).toBe(true)
+    expect(s.funds).toEqual([expect.objectContaining({ fundId: 'r1', cashSuggested: 60, mpSuggested: 0, showInSummary: true })])
+  })
+
+  it('con los fondos apagados (o sin saberlo) el resumen sin conexión no trae fondos', async () => {
+    getCatalogStore(TENANT)!.replaceProducts([{ id: 1, code: '001', costPrice: 60, categoryId: 'c', category: { businessId: 'kiosco' } } as never])
+    catalog('cash_funds', FUNDS)
+    const a = randomUUID()
+    await open(a)
+    await sell(a, 100)
+    expect((await summary(a)).data).toMatchObject({ fundsEnabled: false, funds: [] })
+    catalog('cash_funds_enabled', { key: 'cash_funds_enabled', value: 'false' })
+    expect((await summary(a)).data).toMatchObject({ fundsEnabled: false, funds: [] })
   })
 
   it('con el último resumen del backend suma solo lo que ese resumen no tiene', async () => {

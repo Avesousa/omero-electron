@@ -10,11 +10,16 @@ export type OpeningSource = 'PREVIOUS' | 'MANUAL'
 export type PaymentGroup = 'CASH' | 'TRANSFER' | 'CREDIT' | 'OTHER'
 export type MovementType = 'EXPENSE' | 'PURCHASE' | 'WITHDRAWAL'
 export type MovementPhase = 'DURING' | 'CLOSING'
-export type WithdrawalKind = 'HOME' | 'SET_ASIDE'
 export type ReviewStatus = 'NONE' | 'PENDING' | 'REVIEWED'
 export type ReviewTrigger = 'SHORTAGE' | 'SURPLUS'
-export type SetAsideScope = 'BUSINESS' | 'CATEGORY'
-export type SetAsideBase = 'SALE_TOTAL' | 'COST' | 'PERCENT_OF_SALE'
+export type FundKind = 'EXPENSE' | 'SAVINGS'
+/** Fondos de sistema: General recibe el retiro sin dividir; Casa es un fondo de dinero guardado. */
+export type FundSystemKey = 'GENERAL' | 'HOME'
+export type FundCostNature = 'FIXED' | 'VARIABLE'
+export type FundScope = 'GLOBAL' | 'BUSINESS' | 'CATEGORY'
+export type FundBase = 'SALE_TOTAL' | 'COST' | 'PERCENT_OF_SALE' | 'FIXED_AMOUNT' | 'FREE'
+/** ALL = todo lo vendido en efectivo · CASH_ONLY = solo lo cobrado en efectivo · BY_METHOD = efectivo y Mercado Pago por separado. */
+export type FundCollectedBasis = 'ALL' | 'CASH_ONLY' | 'BY_METHOD'
 export type BreakdownConcept = 'SALE' | 'EXPENSE' | 'CREDIT_COLLECTION'
 
 export interface CashSession {
@@ -69,13 +74,24 @@ export interface MovementInput {
   amount: number
   description?: string
   paymentMethodId?: string | null
-  withdrawalKind?: WithdrawalKind
-  setAsideRuleId?: string
+  /** Solo WITHDRAWAL: fondo al que va el retiro en efectivo. Ausente = General (retiro sin dividir). */
+  fundId?: string
   suggestedAmount?: number
   /** Solo EXPENSE. */
   businessId?: string
   /** Solo PURCHASE: vincula una compra existente. */
   purchaseId?: string
+}
+
+/**
+ * Reserva en Mercado Pago de un fondo con `reserveMp`: no mueve el cajón ni es un movimiento de caja. `id` lo genera el
+ * POS (idempotencia, igual que los movimientos).
+ */
+export interface MpReserveInput {
+  id: string
+  fundId: string
+  amount: number
+  suggestedAmount?: number
 }
 
 export interface CloseSessionRequest {
@@ -84,6 +100,8 @@ export interface CloseSessionRequest {
   posExpectedCash: number | null
   closedAt: string
   movements: MovementInput[]
+  /** Reservas en Mercado Pago de fondos con `reserveMp`; ausente = ninguna. */
+  mpReserves?: MpReserveInput[]
   cashierNote?: string
 }
 
@@ -96,9 +114,8 @@ export interface Movement {
   paymentMethodId: string | null
   paymentMethodName: string | null
   group: PaymentGroup
-  withdrawalKind: WithdrawalKind | null
-  setAsideRuleId: string | null
-  setAsideName: string | null
+  fundId: string | null
+  fundName: string | null
   suggestedAmount: number | null
   expenseId: string | null
   businessId: string | null
@@ -114,16 +131,23 @@ export interface MethodAmount {
   amount: number
 }
 
-export interface SetAsideSuggestion {
-  ruleId: string
+/**
+ * Fondo que se aparta en el cierre y lo que sugiere para la caja. `cashSuggested` sale del cajón; `mpSuggested` (solo con
+ * `reserveMp`) se reserva en Mercado Pago sin mover el efectivo. `fundNature` solo la llevan los fondos de gasto.
+ */
+export interface FundSuggestion {
+  fundId: string
   name: string
-  scope: SetAsideScope
-  base: SetAsideBase
-  percent: number | null
+  kind: FundKind
+  /** GENERAL = el retiro sin dividir (el POS no lo muestra como fondo); HOME = Casa. Un backend anterior no lo informa. */
+  systemKey?: FundSystemKey | null
+  fundNature: FundCostNature | null
+  reserveMp: boolean
+  base: FundBase
+  collectedBasis: FundCollectedBasis
+  cashSuggested: number
+  mpSuggested: number
   showInSummary: boolean
-  saleTotal: number
-  costTotal: number
-  suggestedAmount: number
 }
 
 export interface CashSummary {
@@ -148,7 +172,9 @@ export interface CashSummary {
   /** Gastos en efectivo + compras con caja registrados DURANTE la caja. */
   priorCashOut: number
   expectedCash: number | null
-  setAsides: SetAsideSuggestion[]
+  /** Con los fondos apagados `funds` viene vacío y el cierre usa solo el retiro General. */
+  fundsEnabled: boolean
+  funds: FundSuggestion[]
   /** Solo POS de escritorio (lo agrega el servidor local): de dónde salen las cifras. Ausente en web. */
   local?: LocalSummaryInfo
 }
@@ -204,6 +230,16 @@ export interface CashClosing {
   closedByName: string | null
   breakdown: BreakdownLine[]
   movements: Movement[]
+  mpReserves: { id: string; fundId: string; fundName: string; amount: number }[]
+}
+
+/** Saldo de un fondo que quedó en negativo tras una operación (`overspent` = lo gastado de más, positivo). */
+export interface FundWarning {
+  fundId: string
+  name: string
+  medium: 'CASH' | 'MP'
+  balanceAfter: number
+  overspent: number
 }
 
 export interface CloseSessionResponse {
@@ -215,17 +251,27 @@ export interface CloseSessionResponse {
   closing: CashClosing | null
   duplicate: boolean
   queued?: boolean
+  fundWarnings?: FundWarning[]
 }
 
-export interface SetAsideRule {
+/** Fondo de caja (`GET /api/cash-funds`). Lo cacheado sirve para calcular los sugeridos sin conexión. */
+export interface CashFund {
   id: string
   name: string
-  scope: SetAsideScope
+  kind: FundKind
+  systemKey: FundSystemKey | null
+  costNature: FundCostNature | null
+  expenseType: string | null
+  scope: FundScope
   businessId: string | null
   categoryId: string | null
-  targetName: string
-  base: SetAsideBase
+  targetName: string | null
+  base: FundBase
   percent: number | null
+  fixedAmount: number | null
+  collectedBasis: FundCollectedBasis
+  reserveMp: boolean
+  atClosing: boolean
   showInSummary: boolean
   active: boolean
   sortOrder: number

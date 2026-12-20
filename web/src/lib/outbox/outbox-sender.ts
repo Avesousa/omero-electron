@@ -5,6 +5,8 @@ import { tenantFromAuthHeader, tokenExpiry } from '../catalog/tenant'
 import { getTokenProvider, type Authorized } from '../device/token-provider'
 import { CASH_CODE_MESSAGES } from '../cash/cashErrors'
 import { acceptedEnd, cashSessionOf, cutSessionOf, foldSentRow, recordAcceptedEnd, summaryKey } from './cash-state'
+import type { CashFund } from '../cash/types'
+import { cachedFunds, upgradeCashClose } from './cash-funds'
 import { getOutboxStore } from './outbox-registry'
 import type { OutboxRow, OutboxType } from './types'
 import type { OutboxStore } from './outbox-store'
@@ -41,6 +43,8 @@ export interface SenderState {
 export interface SenderDeps {
   fetchFn?: typeof fetch
   getStore?: (tenantId: string) => OutboxStore | null
+  /** Fondos cacheados del negocio: convierten los retiros de cierres encolados por versiones anteriores. */
+  getFunds?: (tenantId: string) => CashFund[] | null
   /** Test/compat: token síncrono del syncer. En producción se usa `authorize` (renueva con la sesión de la caja). */
   getAuthorization?: (tenantId: string) => string | null
   /** Devuelve un Authorization válido (renovando si hace falta) o por qué no. */
@@ -118,6 +122,7 @@ export class OutboxSender {
     this.deps = {
       fetchFn: deps.fetchFn ?? fetch,
       getStore: deps.getStore ?? ((tenantId) => getOutboxStore(tenantId)),
+      getFunds: deps.getFunds ?? ((tenantId) => cachedFunds(tenantId)),
       getAuthorization: deps.getAuthorization ?? ((tenantId) => getSyncer().getAuthorization(tenantId)),
       authorize:
         deps.authorize ??
@@ -292,7 +297,7 @@ export class OutboxSender {
       return 'stopped'
     }
 
-    const { items, unreadable } = this.buildItems(batch)
+    const { items, unreadable } = this.buildItems(batch, tenantId)
     for (const row of unreadable) store.markFailed(row.clientId, 'Datos ilegibles en el outbox local')
     if (items.length === 0) return 'progress'
 
@@ -481,12 +486,13 @@ export class OutboxSender {
     }
   }
 
-  private buildItems(rows: OutboxRow[]) {
+  private buildItems(rows: OutboxRow[], tenantId: string) {
     const items: Record<string, unknown>[] = []
     const unreadable: OutboxRow[] = []
     for (const row of rows) {
       try {
-        const payload = JSON.parse(row.payload) as Record<string, unknown>
+        let payload = JSON.parse(row.payload) as Record<string, unknown>
+        if (row.type === 'CASH_SESSION_CLOSE') payload = upgradeCashClose(payload, this.deps.getFunds(tenantId))
         items.push({
           type: row.type,
           clientId: row.clientId,

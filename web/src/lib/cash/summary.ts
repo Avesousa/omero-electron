@@ -5,13 +5,16 @@
  *   - Ventas: el vuelto sale primero del efectivo y después de los demás medios que entran plata (nunca del crédito).
  *   - Gastos sin medio = efectivo. Compras DURING solo las conoce el backend (se cargan desde el admin).
  *   - Efectivo esperado: `cashMath` (§3). Todo en centavos.
- *   - Apartados: venta total, costo (costo actual del catálogo × cantidad en la unidad del stock) o % de la venta.
+ *   - Fondos: el sugerido del backend más lo de las ventas pendientes, con la misma fórmula (`fundSuggestion`, fixture
+ *     compartido). La línea se reparte entre los medios de su venta en proporción a lo que pagó cada uno; el crédito
+ *     pendiente no cuenta como vendido ni como cobrado. Costo = costo actual del catálogo × cantidad en la unidad del stock.
  *
  * Es una ESTIMACIÓN: el backend recalcula todo al confirmar el cierre. Puro (renderer y servidor local).
  */
 import type { PaymentMethodKind } from '@/shared/constants/paymentMethods'
 import { expectedCash, fromCents, toCents } from './cashMath'
-import type { CashSession, CashSummary, MethodAmount, PaymentGroup, SetAsideRule, SetAsideSuggestion } from './types'
+import { suggestForFund, type FundRow } from './fundSuggestion'
+import type { CashFund, CashSession, CashSummary, FundSuggestion, MethodAmount, PaymentGroup } from './types'
 
 /** Operación guardada en la caja, tal como viaja al backend. */
 export interface LocalMovement {
@@ -38,8 +41,8 @@ export interface SummaryProduct {
 export interface SummaryCatalog {
   methods: SummaryMethod[]
   product: (code: string) => SummaryProduct | null
-  /** null = no se conocen las reglas de apartados (los sugeridos no se pueden actualizar). */
-  rules: SetAsideRule[] | null
+  /** null = no se conocen los fondos (los sugeridos del backend no se pueden actualizar con lo pendiente). */
+  funds: CashFund[] | null
 }
 
 const GROUP: Record<PaymentMethodKind, PaymentGroup> = { CASH: 'CASH', MERCADOPAGO: 'TRANSFER', CREDIT: 'CREDIT', CUSTOM: 'OTHER' }
@@ -51,7 +54,7 @@ const add = (a: number, cents: number): number => fromCents(toCents(a) + cents)
 const list = (v: unknown): Record<string, unknown>[] =>
   Array.isArray(v) ? (v.filter(x => x !== null && typeof x === 'object') as Record<string, unknown>[]) : []
 
-export function emptySummary(session: CashSession, showExpected: boolean): CashSummary {
+export function emptySummary(session: CashSession, showExpected: boolean, fundsEnabled = false): CashSummary {
   return {
     session,
     controlEnabled: true,
@@ -67,7 +70,8 @@ export function emptySummary(session: CashSession, showExpected: boolean): CashS
     purchases: [],
     priorCashOut: 0,
     expectedCash: null,
-    setAsides: [],
+    fundsEnabled,
+    funds: [],
   }
 }
 
@@ -154,43 +158,87 @@ function addByMethod(rows: MethodAmount[], part: Part, methods: SummaryMethod[])
   }
 }
 
-export function suggestedFor(s: Pick<SetAsideSuggestion, 'base' | 'percent' | 'saleTotal' | 'costTotal'>): number {
-  if (s.base === 'SALE_TOTAL') return s.saleTotal
-  if (s.base === 'COST') return s.costTotal
-  return fromCents(toCents((s.saleTotal * (s.percent ?? 0)) / 100))
+/** Filas por (negocio, categoría, grupo de medio) que aporta una venta pendiente (ver `fundSuggestion`). */
+export function fundRowsOfSale(payload: Record<string, unknown>, catalog: SummaryCatalog): FundRow[] {
+  const items = list(payload.items)
+  const totals = items.map(i => Math.max(toCents(num(i.total)), 0))
+  const saleTotal = totals.reduce((a, b) => a + b, 0)
+  if (saleTotal <= 0) return []
+
+  const parts = salePayments(payload, catalog.methods)
+  // Sin pagos conocidos la venta cuenta entera en "otros medios" (como una venta sin pago en el backend).
+  const weights: { group: PaymentGroup; weight: number }[] = parts.length
+    ? parts.map(p => ({ group: GROUP[p.kind], weight: p.cents / saleTotal }))
+    : [{ group: 'OTHER', weight: 1 }]
+
+  // El crédito se reparte entre las líneas por orden de carga (`SaleService.applyCredit`).
+  let credit = Math.min(parts.filter(p => p.kind === 'CREDIT').reduce((sum, p) => sum + p.cents, 0), saleTotal)
+  const rows = new Map<string, FundRow>()
+  items.forEach((item, index) => {
+    const total = totals[index]
+    const code = String(item.productId ?? '')
+    const product = catalog.product(code)
+    // Precio libre: el costo es el precio cobrado. Un producto que no se conoce entra sin negocio ni categoría (huérfano).
+    const cost = !product ? 0 : code === '000' ? total : toCents(product.costPrice * num(item.stockQuantity ?? item.quantity))
+    const fiado = total > 0 ? Math.min(credit, total) : 0
+    credit -= fiado
+    const netTotal = total - fiado
+    const netCost = cost - (total > 0 ? Math.round((cost * fiado) / total) : 0)
+    for (const { group, weight } of weights) {
+      const key = `${product?.businessId ?? ''}|${product?.categoryId ?? ''}|${group}`
+      const row = rows.get(key) ?? {
+        businessId: product?.businessId ?? null, categoryId: product?.categoryId ?? null, group,
+        total: 0, cost: 0, grossTotal: 0, grossCost: 0,
+      }
+      row.total += (netTotal * weight) / 100
+      row.cost += (netCost * weight) / 100
+      row.grossTotal += (total * weight) / 100
+      row.grossCost += (cost * weight) / 100
+      rows.set(key, row)
+    }
+  })
+  return [...rows.values()]
 }
 
-function addSetAsides(summary: CashSummary, item: Record<string, unknown>, catalog: SummaryCatalog): void {
-  if (!catalog.rules) return
-  const code = String(item.productId ?? '')
-  const product = catalog.product(code)
-  if (!product) return
-  const total = num(item.total)
-  // Precio libre: el costo es el precio cobrado (mismo criterio que el backend).
-  const cost = code === '000' ? total : product.costPrice * num(item.stockQuantity ?? item.quantity)
-  for (const rule of catalog.rules) {
-    const matches = rule.scope === 'BUSINESS'
-      ? !!rule.businessId && product.businessId === rule.businessId
-      : !!rule.categoryId && product.categoryId === rule.categoryId
-    const suggestion = matches ? summary.setAsides.find(s => s.ruleId === rule.id) : undefined
-    if (!suggestion) continue
-    suggestion.saleTotal = add(suggestion.saleTotal, toCents(total))
-    suggestion.costTotal = add(suggestion.costTotal, toCents(cost))
-    suggestion.suggestedAmount = suggestedFor(suggestion)
+/** Suma `delta` centavos a un importe. */
+const plus = (amount: number, delta: number): number => add(amount, toCents(delta))
+
+/**
+ * Asegura que figuren los fondos activos que se apartan en el cierre (aunque todavía no tengan ventas) y suma a cada uno
+ * lo que sugiere una venta pendiente. El monto fijo no cambia con las ventas (lo que falta del día lo sabe el backend).
+ */
+function addFunds(summary: CashSummary, rows: FundRow[], catalog: SummaryCatalog, ensure: boolean): void {
+  for (const fund of catalog.funds ?? []) {
+    if (!fund.active || !fund.atClosing) continue
+    let entry = summary.funds.find(f => f.fundId === fund.id)
+    // Con el resumen del backend la lista es la suya (la caché de fondos puede estar vieja): solo se completa sin conexión.
+    if (!entry && !ensure) continue
+    if (!entry) {
+      const base = suggestForFund(fund, [])
+      entry = {
+        fundId: fund.id, name: fund.name, kind: fund.kind, systemKey: fund.systemKey, fundNature: fund.costNature, reserveMp: fund.reserveMp, base: fund.base,
+        collectedBasis: fund.collectedBasis, cashSuggested: base.cashSuggested, mpSuggested: base.mpSuggested,
+        showInSummary: fund.showInSummary,
+      } satisfies FundSuggestion
+      summary.funds.push(entry)
+    }
+    if (fund.base === 'FIXED_AMOUNT' || rows.length === 0) continue
+    const delta = suggestForFund(fund, rows)
+    entry.cashSuggested = plus(entry.cashSuggested, delta.cashSuggested)
+    entry.mpSuggested = plus(entry.mpSuggested, delta.mpSuggested)
   }
 }
 
-/** Suma las operaciones al resumen (no modifica el original). El efectivo esperado lo fija quien llama. */
-export function applyMovements(base: CashSummary, movements: readonly LocalMovement[], catalog: SummaryCatalog): CashSummary {
+/**
+ * Suma las operaciones al resumen (no modifica el original). El efectivo esperado lo fija quien llama.
+ * `ensureFunds` (sin conexión): todos los fondos activos del catálogo figuran, aunque todavía no tengan ventas.
+ */
+export function applyMovements(
+  base: CashSummary, movements: readonly LocalMovement[], catalog: SummaryCatalog, ensureFunds = false,
+): CashSummary {
   const s = JSON.parse(JSON.stringify(base)) as CashSummary
-  // Todas las reglas activas figuran, aunque todavía no tengan ventas.
-  for (const rule of catalog.rules ?? []) {
-    if (!rule.active || s.setAsides.some(x => x.ruleId === rule.id)) continue
-    s.setAsides.push({
-      ruleId: rule.id, name: rule.name, scope: rule.scope, base: rule.base, percent: rule.percent,
-      showInSummary: rule.showInSummary, saleTotal: 0, costTotal: 0, suggestedAmount: 0,
-    })
-  }
+  if (!s.fundsEnabled) s.funds = []
+  else if (ensureFunds) addFunds(s, [], catalog, true)
   const kindOf = (id: unknown): PaymentMethodKind | undefined =>
     catalog.methods.find(m => m.id.toLowerCase() === String(id).toLowerCase())?.kind
 
@@ -205,7 +253,7 @@ export function applyMovements(base: CashSummary, movements: readonly LocalMovem
         s.salesByGroup[key] = add(s.salesByGroup[key], part.cents)
         addByMethod(s.salesByMethod, part, catalog.methods)
       }
-      for (const item of items) addSetAsides(s, item, catalog)
+      if (s.fundsEnabled) addFunds(s, fundRowsOfSale(p, catalog), catalog, ensureFunds)
     } else if (m.type === 'EXPENSE') {
       const methodId = typeof p.paymentMethodId === 'string' ? p.paymentMethodId : null
       // Sin medio = efectivo. Un medio que no se conoce no se da por sacado del cajón.

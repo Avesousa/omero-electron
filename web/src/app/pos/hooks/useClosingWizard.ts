@@ -4,11 +4,12 @@
  * teclas mientras está abierto.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { fetchCashFunds } from '@/lib/cash/cashApi'
 import { isFallbackMethod, type PaymentMethod } from '@/shared/constants/paymentMethods'
 import type { CashConfig } from '@/lib/cash/config'
-import type { CashSession, CloseSessionResponse } from '@/lib/cash/types'
+import type { CashFund, CashSession, CloseSessionResponse } from '@/lib/cash/types'
 import {
-  CASH_EXPENSE_METHOD, closingPreview, draftFromState, lockSeenCount, movementsOf, stateFromDraft, wizardKey, withdrawalRows, wizardRemaining,
+  CASH_EXPENSE_METHOD, closingPreview, draftFromState, lockSeenCount, movementsOf, mpReservesOf, stateFromDraft, wizardKey, withdrawalRows, wizardRemaining,
   MAX_DESCRIPTION, MAX_NOTE, WIZARD_ERRORS,
   type ClosingPreview, type ExpenseMethod, type WizardState,
 } from '../lib/closingWizard'
@@ -63,7 +64,19 @@ export function useClosingWizard({ cash, config, methods, showNotification }: Op
   const pendingId = pending?.id ?? null
   const summary = useCashSummary(visible && !result ? pendingId : null)
   const expenses = expenseMethods(methods)
-  const rows = state ? withdrawalRows(summary.summary, state, config.homeLabel) : []
+  // Fondos del negocio (con conexión o de la caché del servidor local): sirven para reconocer el fondo General.
+  const [funds, setFunds] = useState<CashFund[] | null>(null)
+  useEffect(() => {
+    if (!visible || !pendingId) return
+    let cancelled = false
+    void fetchCashFunds().then(r => {
+      if (!cancelled && r.success && Array.isArray(r.data)) setFunds(r.data)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [visible, pendingId])
+  const rows = state ? withdrawalRows(summary.summary, state, funds) : []
   // A ciegas: lo dice la configuración o el propio resumen del backend.
   const blind = !config.showExpected || summary.summary?.showExpected === false
 
@@ -112,8 +125,8 @@ export function useClosingWizard({ cash, config, methods, showNotification }: Op
   useEffect(() => {
     const current = stateRef.current
     if (!visible || !current || result || submittingRef.current) return
-    void saveDraft(draftFromState(current, withdrawalRows(loaded, current, config.homeLabel)))
-  }, [visible, state, loaded, result, config.homeLabel, saveDraft])
+    void saveDraft(draftFromState(current, withdrawalRows(loaded, current, funds)))
+  }, [visible, state, loaded, result, funds, saveDraft])
 
   // El cierre dejó de estar pendiente (lo cerró un administrador, o ya se había confirmado).
   useEffect(() => {
@@ -130,7 +143,7 @@ export function useClosingWizard({ cash, config, methods, showNotification }: Op
 
   const submit = async (current: WizardState) => {
     if (submittingRef.current) return
-    const currentRows = withdrawalRows(summary.summary, current, config.homeLabel)
+    const currentRows = withdrawalRows(summary.summary, current, funds)
     const preview = closingPreview(summary.summary, current, currentRows, config, expenses)
     submittingRef.current = true
     setSubmitting(true)
@@ -139,6 +152,7 @@ export function useClosingWizard({ cash, config, methods, showNotification }: Op
       countedCash: preview.countedCash ?? 0,
       posExpectedCash: preview.expected,
       movements: movementsOf(current, currentRows),
+      mpReserves: mpReservesOf(current, currentRows),
       cashierNote: current.note.trim() || undefined,
     })
     if (r.ok) setResult({ response: r.data, preview })
@@ -159,7 +173,7 @@ export function useClosingWizard({ cash, config, methods, showNotification }: Op
       if (key === 'Escape' || key === 'Tab') exit()
       return
     }
-    const currentRows = withdrawalRows(summary.summary, current, config.homeLabel)
+    const currentRows = withdrawalRows(summary.summary, current, funds)
     const preview = closingPreview(summary.summary, current, currentRows, config, expenses)
     const { state: next, effect } = wizardKey(current, key, {
       blind,

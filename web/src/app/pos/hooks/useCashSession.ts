@@ -10,11 +10,11 @@
  *  - Puede haber a la vez una caja abierta y un cierre pendiente (la anterior): el estado es `closing-pending`.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { closeCashSession, fetchCurrentSessions, fetchSetAsideRules, openCashSession, startCashClosing } from '@/lib/cash/cashApi'
+import { closeCashSession, fetchCurrentSessions, fetchCashFunds, openCashSession, startCashClosing } from '@/lib/cash/cashApi'
 import { deleteCashDraft, loadCashDraft, saveCashDraft, type CashClosingDraft, type DraftScope } from '@/lib/cash/draftStore'
 import type { CashLink } from '@/lib/cash/movementLink'
 import { resolveTerminal, type CashTerminal } from '@/lib/cash/terminal'
-import type { CashMovementFields, CashSession, CloseSessionResponse, CurrentSessions, MovementInput } from '@/lib/cash/types'
+import type { CashMovementFields, CashSession, CloseSessionResponse, CurrentSessions, MovementInput, MpReserveInput } from '@/lib/cash/types'
 import { formatDateTimeTz } from '@/lib/tenantTime'
 import { useAuth } from '@/shared/contexts/auth'
 import { useHasPermission } from '@/shared/hooks/useHasPermission'
@@ -35,10 +35,11 @@ export interface ConfirmClosingInput {
   /** Efectivo esperado que calculó el POS (queda para auditoría); null si no lo conoce. */
   posExpectedCash: number | null
   movements: MovementInput[]
+  mpReserves?: MpReserveInput[]
   cashierNote?: string
 }
 
-export type DraftPatch = Partial<Pick<CashClosingDraft, 'step' | 'countedCash' | 'countLocked' | 'movements' | 'cashierNote'>>
+export type DraftPatch = Partial<Pick<CashClosingDraft, 'step' | 'countedCash' | 'countLocked' | 'movements' | 'mpReserves' | 'cashierNote'>>
 
 export const CASH_REFRESH_MS = 60_000
 /** Tras una apertura automática fallida no se reintenta sola durante este tiempo (cada escaneo la volvería a pedir). */
@@ -169,11 +170,11 @@ export function useCashSession(options: UseCashSessionOptions) {
     }
   }, [active, user?.id, refreshKey, refresh])
 
-  // Escritorio: deja los apartados en la caché del servidor local para calcular los sugeridos sin conexión.
+  // Escritorio: deja los fondos en la caché del servidor local para calcular los sugeridos sin conexión.
   useEffect(() => {
     if (!active || !canClose) return
     void getTerminal().then(terminal => {
-      if (terminal?.terminalKind === 'DESKTOP') void fetchSetAsideRules()
+      if (terminal?.terminalKind === 'DESKTOP') void fetchCashFunds()
     })
   }, [active, canClose, getTerminal, refreshKey])
 
@@ -380,7 +381,7 @@ export function useCashSession(options: UseCashSessionOptions) {
     setClosingBusy(true)
     try {
       const note = input.cashierNote?.trim()
-      const draft = await saveDraft({ countedCash: input.countedCash, movements: input.movements, cashierNote: note })
+      const draft = await saveDraft({ countedCash: input.countedCash, movements: input.movements, mpReserves: input.mpReserves ?? [], cashierNote: note })
       if (!draft) return { ok: false, error: 'No hay un cierre pendiente.' }
       epoch.current++
       const r = await closeCashSession(target.sessionId, {
@@ -389,6 +390,7 @@ export function useCashSession(options: UseCashSessionOptions) {
         posExpectedCash: input.posExpectedCash,
         closedAt: new Date().toISOString(),
         movements: input.movements,
+        ...(input.mpReserves?.length ? { mpReserves: input.mpReserves } : {}),
         ...(note ? { cashierNote: note } : {}),
       })
       epoch.current++

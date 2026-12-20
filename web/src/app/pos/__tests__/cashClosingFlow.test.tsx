@@ -36,7 +36,12 @@ const METHODS = [
   { id: MP, kind: 'MERCADOPAGO', name: 'Mercado Pago', shortcutKey: 1, color: 'sky', sortOrder: 2, active: true, isDefault: false },
 ]
 const PRODUCTS = [{ id: '1', code: '001', name: 'Coca 2L', sellingPrice: 1000, costPrice: 600, stock: 20, barcode: '7790001000019', saleFormat: 'UNIT' }]
-const RULE = { ruleId: '11111111-1111-4111-8111-111111111111', name: 'Cigarrillos', scope: 'BUSINESS' as const, base: 'SALE_TOTAL' as const, percent: null, showInSummary: true, saleTotal: 20000, costTotal: 0, suggestedAmount: 20000 }
+const GENERAL_ID = '22222222-2222-4222-8222-222222222222'
+const RULE = {
+  fundId: '11111111-1111-4111-8111-111111111111', name: 'Cigarrillos', kind: 'SAVINGS' as const, fundNature: null, reserveMp: false,
+  base: 'SALE_TOTAL' as const, collectedBasis: 'ALL' as const, cashSuggested: 20000, mpSuggested: 0, showInSummary: true,
+}
+const GENERAL = { ...RULE, fundId: GENERAL_ID, name: 'Retiro', systemKey: 'GENERAL' as const, base: 'FREE' as const, cashSuggested: 0, showInSummary: false }
 
 let fake: FakeCash
 let now: () => number
@@ -47,7 +52,9 @@ beforeEach(() => {
   permissions = ['POS_CAJA_ABRIR', 'POS_CAJA_CERRAR']
   fake = new FakeCash()
   fake.state = { open: cashSession(), pendingClosing: null, suggestedOpeningAmount: 0 }
-  fake.figures.setAsides = [RULE, { ...RULE, ruleId: 'oculto', name: 'Oculto', showInSummary: false, suggestedAmount: 0 }]
+  fake.funds = [{ id: GENERAL_ID, name: 'Retiro', systemKey: 'GENERAL' }]
+  fake.figures.fundsEnabled = true
+  fake.figures.funds = [GENERAL, RULE, { ...RULE, fundId: 'oculto', name: 'Oculto', showInSummary: false, cashSuggested: 0 }]
   const cash = fake.handle.bind(fake)
   fake.handle = async (method, url, body) => {
     const ok = (data: unknown, status = 200) => ({ status, body: { success: true, data } })
@@ -131,8 +138,8 @@ describe('resumen de la caja (TAB)', () => {
     expect(title()).toBe('Resumen de la caja')
     expect(dialog()).toHaveTextContent('Total ventas (3)')
     expect(screen.getByTestId('cash-expected')).toHaveTextContent('57.000,00')
-    expect(screen.getByTestId('cash-set-asides')).toHaveTextContent('Ventas Cigarrillos')
-    expect(screen.getByTestId('cash-set-asides')).toHaveTextContent('A apartar')
+    expect(screen.getByTestId('cash-funds')).toHaveTextContent('Cigarrillos')
+    expect(screen.getByTestId('cash-funds')).toHaveTextContent('A apartar')
     expect(dialog()).not.toHaveTextContent('Oculto')
     await press('8 2 Tab')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -230,8 +237,8 @@ describe('asistente de cierre', () => {
         { type: 'EXPENSE', amount: 1500 },
         { type: 'EXPENSE', amount: 100, paymentMethodId: MP },
         { type: 'PURCHASE', amount: 4000 },
-        { type: 'WITHDRAWAL', amount: 21000, withdrawalKind: 'HOME', description: 'Casa' },
-        { type: 'WITHDRAWAL', amount: 20000, withdrawalKind: 'SET_ASIDE', setAsideRuleId: RULE.ruleId, suggestedAmount: 20000 },
+        { type: 'WITHDRAWAL', amount: 21000, description: 'Retiro' },
+        { type: 'WITHDRAWAL', amount: 20000, fundId: RULE.fundId, suggestedAmount: 20000 },
       ],
     })
     expect(closeBody()).not.toHaveProperty('cashierNote')
@@ -241,8 +248,44 @@ describe('asistente de cierre', () => {
     expect(localStorage.getItem('omero_cash_draft:t:u')).toBeNull()
   })
 
+  it('fondo con reserva en Mercado Pago: una fila por medio, la reserva viaja aparte y no baja el restante', async () => {
+    const rent = { ...RULE, fundId: '33333333-3333-4333-8333-333333333333', name: 'Alquiler', reserveMp: true, cashSuggested: 5000, mpSuggested: 3000 }
+    fake.figures.funds = [GENERAL, rent]
+    await cut()
+    await press(`Enter ${digits(56500)} Enter Enter Enter`)
+    expect(title()).toContain('Retiros')
+    const rows = screen.getAllByTestId('cash-withdrawal')
+    expect(rows).toHaveLength(3)
+    expect(rows[1]).toHaveTextContent('Alquiler · Efectivo')
+    expect(rows[2]).toHaveTextContent('Alquiler · Mercado Pago')
+    expect(rows[2]).toHaveTextContent('no sale del cajón')
+    await press('Enter + Enter +')
+    expect(rows[1]).toHaveTextContent(/5\.000/)
+    expect(rows[2]).toHaveTextContent(/3\.000/)
+    await press('Enter')
+    expect(screen.getByTestId('cash-remaining')).toHaveTextContent('51.500,00') // 56.500 − 5.000: la reserva no sale del cajón
+    await press('Enter')
+    expect(screen.getByTestId('cash-entry-preview')).toHaveTextContent('Reserva en Mercado Pago Alquiler')
+    await press('Enter')
+    expect(closeBody().movements).toEqual([expect.objectContaining({ type: 'WITHDRAWAL', amount: 5000, fundId: rent.fundId, suggestedAmount: 5000 })])
+    expect(closeBody().mpReserves).toEqual([{ id: expect.any(String), fundId: rent.fundId, amount: 3000, suggestedAmount: 3000 }])
+  })
+
+  it('con los fondos apagados solo hay el retiro General, sin fondos en el cuerpo', async () => {
+    fake.figures.fundsEnabled = false
+    fake.figures.funds = []
+    await cut()
+    await press(`Enter ${digits(56500)} Enter Enter Enter`)
+    expect(screen.getAllByTestId('cash-withdrawal')).toHaveLength(1)
+    await press(`${digits(100)} Enter Enter Enter`)
+    expect(closeBody().movements).toEqual([expect.objectContaining({ type: 'WITHDRAWAL', amount: 100, description: 'Retiro' })])
+    expect(closeBody().movements[0]).not.toHaveProperty('fundId')
+    expect(closeBody()).not.toHaveProperty('mpReserves')
+  })
+
   it('con control de diferencias: pantalla "Hay una diferencia" con comentario opcional', async () => {
-    fake.config = { cash_control_enabled: 'true', cash_difference_check_enabled: 'true', cash_shortage_threshold: '100', cash_home_label: 'Hogar' }
+    fake.config = { cash_control_enabled: 'true', cash_difference_check_enabled: 'true', cash_shortage_threshold: '100' }
+    fake.figures.funds = [{ ...GENERAL, name: 'Hogar' }, ...fake.figures.funds!.slice(1)]
     await cut()
     await press(`Enter ${digits(56500)} Enter Enter Enter`)
     expect(dialog()).toHaveTextContent('Hogar')
@@ -460,7 +503,7 @@ describe('cierre a ciegas: el resumen no deja reconstruir el efectivo', () => {
     expect(summary).not.toHaveTextContent('Total ventas')
     expect(summary).not.toHaveTextContent('Ventas Efectivo')
     expect(screen.queryByTestId('cash-summary-expenses')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('cash-set-asides')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('cash-funds')).not.toBeInTheDocument()
     expect(summary).not.toHaveTextContent('Compras con plata')
     expect(summary).not.toHaveTextContent('Hielo')
     expect(summary).not.toHaveTextContent('Verdura')
@@ -484,7 +527,7 @@ describe('cierre a ciegas: el resumen no deja reconstruir el efectivo', () => {
     for (const re of [/Total ventas \(4\)/, /87\.654/, /Ventas Efectivo/, /54\.321/, /3\.111/, /4\.444/, /Hielo/, /5\.555/, /Verdura/]) {
       expect(summary).toHaveTextContent(re)
     }
-    expect(screen.getByTestId('cash-set-asides')).toBeInTheDocument()
+    expect(screen.getByTestId('cash-funds')).toBeInTheDocument()
     expect(screen.getByTestId('cash-expected')).toHaveTextContent('57.000,00')
     expect(screen.queryByTestId('cash-expected-hidden')).not.toBeInTheDocument()
   })
@@ -533,7 +576,7 @@ describe('cierre a ciegas: el resumen no deja reconstruir el efectivo', () => {
     for (const re of [/Total ventas \(4\)/, /87\.654/, /Ventas Efectivo/, /54\.321/, /3\.111/, /4\.444/, /Hielo/, /5\.555/, /Verdura/]) {
       expect(summary).toHaveTextContent(re)
     }
-    expect(screen.getByTestId('cash-set-asides')).toBeInTheDocument()
+    expect(screen.getByTestId('cash-funds')).toBeInTheDocument()
     await press('Enter Enter')
     expect(title()).toContain('Gastos al cierre')
     expect(screen.getByTestId('cash-recorded')).toHaveTextContent('Hielo')

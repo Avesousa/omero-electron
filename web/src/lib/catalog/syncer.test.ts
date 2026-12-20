@@ -100,7 +100,7 @@ describe('sincronización periódica', () => {
       'https://backend.test/api/payment-methods/active',
       'https://backend.test/api/customers?onlyActive=true',
       'https://backend.test/api/customers/fields',
-      'https://backend.test/api/cash-set-aside-rules',
+      'https://backend.test/api/cash-funds',
       'https://backend.test/api/business/config/scale_enabled',
       'https://backend.test/api/business/config/scale_brand',
       'https://backend.test/api/business/config/scale_barcode_templates',
@@ -113,6 +113,7 @@ describe('sincronización periódica', () => {
       'https://backend.test/api/business/config/cash_surplus_threshold',
       'https://backend.test/api/business/config/cash_open_warning_hours',
       'https://backend.test/api/business/config/cash_home_label',
+      'https://backend.test/api/business/config/cash_funds_enabled',
     ])
     expect((fetchFn.mock.calls[0][1] as RequestInit).headers).toMatchObject({ Authorization: auth })
     expect(store.replaceProducts).toHaveBeenCalledWith(PRODUCTS.data, expect.any(Date), null)
@@ -162,7 +163,7 @@ describe('sincronización periódica', () => {
     const b = s.syncAll() // mientras el primero sigue en curso
     release()
     await Promise.all([a, b])
-    expect(fetchFn).toHaveBeenCalledTimes(19) // solo el primer sync: products, promotions, mp_offline, medios de pago, clientes (2), apartados, 5 claves de balanza y 7 de caja
+    expect(fetchFn).toHaveBeenCalledTimes(20) // solo el primer sync: products, promotions, mp_offline, medios de pago, clientes (2), fondos, 5 claves de balanza y 8 de caja
     s.stop()
   })
 })
@@ -308,7 +309,7 @@ describe('configuración de negocio (mp_offline)', () => {
     expect(store.upsertSetting).toHaveBeenCalledWith('scale_enabled', JSON.stringify({ key: 'scale_enabled', value: 'true' }), expect.any(Date), null)
     expect(store.upsertSetting).toHaveBeenCalledWith('scale_barcode_templates', JSON.stringify({ key: 'scale_barcode_templates', value: null }), expect.any(Date), null)
     expect(store.upsertSetting).toHaveBeenCalledWith('cash_control_enabled', JSON.stringify({ key: 'cash_control_enabled', value: null }), expect.any(Date), null)
-    expect(store.upsertSetting).toHaveBeenCalledTimes(13) // mp_offline, 5 de balanza y 7 de caja
+    expect(store.upsertSetting).toHaveBeenCalledTimes(14) // mp_offline, 5 de balanza y 8 de caja
     s.stop()
   })
 

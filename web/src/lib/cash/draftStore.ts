@@ -7,7 +7,7 @@
  *   navegador  → `localStorage` (`omero_cash_draft:{tenant}:{usuario}`; solo puede haber un cierre pendiente por usuario).
  */
 import { authHeaders } from '@/lib/sessionManager'
-import type { MovementInput, TerminalKind } from './types'
+import type { MovementInput, MpReserveInput, TerminalKind } from './types'
 
 export interface CashClosingDraft {
   sessionId: string
@@ -19,6 +19,8 @@ export interface CashClosingDraft {
   /** Cierre a ciegas: ya se mostró la confirmación, el efectivo contado no se puede cambiar desde el POS. */
   countLocked?: boolean
   movements: MovementInput[]
+  /** Reservas en Mercado Pago de los fondos (no mueven el cajón). Borradores viejos no las tienen. */
+  mpReserves?: MpReserveInput[]
   cashierNote?: string
   updatedAt: string
 }

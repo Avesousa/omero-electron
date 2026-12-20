@@ -1,7 +1,7 @@
 import { proxyToBackend } from '../backend-proxy'
 import { applyMovements, emptySummary, expectedFromSummary, type LocalMovement, type SummaryCatalog, type SummaryMethod, type SummaryProduct } from '../cash/summary'
-import type { CashSession, CashSummary, SetAsideRule } from '../cash/types'
-import { CASH_RULES_SETTING, parseEnvelopeData, PAYMENT_METHODS_SETTING } from '../catalog/snapshot'
+import type { CashFund, CashSession, CashSummary } from '../cash/types'
+import { CASH_FUNDS_SETTING, parseEnvelopeData, PAYMENT_METHODS_SETTING } from '../catalog/snapshot'
 import { getCatalogStore } from '../catalog/store-registry'
 import { permissionsFromAuthHeader } from '../catalog/tenant'
 import type { CashContext } from './cash-proxy'
@@ -43,19 +43,19 @@ function parseJson(text: string | null | undefined): unknown {
 const isSummary = (v: unknown): v is CashSummary => {
   const s = v as Partial<CashSummary> | null
   return !!s && typeof s === 'object' && !!s.session && !!s.salesByGroup && !!s.creditCollections && !!s.expenses
-    && Array.isArray(s.setAsides) && Array.isArray(s.salesByMethod)
+    && Array.isArray(s.salesByMethod) && typeof s.fundsEnabled === 'boolean' && Array.isArray(s.funds)
 }
 
-/** Medios de pago, productos y apartados de la caché del catálogo. */
+/** Medios de pago, productos y fondos de la caché del catálogo. */
 export function summaryCatalog(tenantId: string): SummaryCatalog {
   const store = getCatalogStore(tenantId)
   const setting = (key: string) => parseJson(store?.getSetting(key)?.json)
   const methods = setting(PAYMENT_METHODS_SETTING)
-  const rules = setting(CASH_RULES_SETTING)
+  const funds = setting(CASH_FUNDS_SETTING)
   const products = new Map<string, SummaryProduct | null>()
   return {
     methods: Array.isArray(methods) ? (methods as SummaryMethod[]).filter((m) => typeof m?.id === 'string') : [],
-    rules: Array.isArray(rules) ? (rules as SetAsideRule[]) : null,
+    funds: Array.isArray(funds) ? (funds as CashFund[]).filter((f) => typeof f?.id === 'string') : null,
     product: (code) => {
       if (!products.has(code)) {
         const p = parseJson(store?.findProduct(code)) as {
@@ -76,6 +76,12 @@ export function summaryCatalog(tenantId: string): SummaryCatalog {
 function cachedShowExpected(tenantId: string): boolean {
   const entry = parseJson(getCatalogStore(tenantId)?.getSetting('cash_show_expected')?.json) as { value?: unknown } | null
   return !(typeof entry?.value === 'string' && entry.value.trim().toLowerCase() === 'false')
+}
+
+/** `cash_funds_enabled` cacheado; sin dato, apagado (default del contrato): el cierre usa solo el retiro General. */
+function cachedFundsEnabled(tenantId: string): boolean {
+  const entry = parseJson(getCatalogStore(tenantId)?.getSetting('cash_funds_enabled')?.json) as { value?: unknown } | null
+  return typeof entry?.value === 'string' && entry.value.trim().toLowerCase() === 'true'
 }
 
 function movementsOf(rows: OutboxRow[]): LocalMovement[] {
@@ -102,7 +108,10 @@ interface Merge {
 }
 
 function merge(ctx: CashContext, m: Merge): CashSummary {
-  const summary = m.rows.length ? applyMovements(m.base, movementsOf(m.rows), summaryCatalog(ctx.tenantId)) : { ...m.base }
+  // Sin conexión también sin movimientos: los fondos del catálogo tienen que figurar para cargar el retiro.
+  const summary = m.rows.length || m.offline
+    ? applyMovements(m.base, movementsOf(m.rows), summaryCatalog(ctx.tenantId), m.offline)
+    : { ...m.base }
   let recompute = m.rows.length > 0 || m.offline
   if (m.session) {
     summary.session = { ...summary.session, status: m.session.status, cutAt: m.session.cutAt ?? summary.session.cutAt }
@@ -140,7 +149,7 @@ function offlineSummary(ctx: CashContext, sessionId: string): CashSummary | null
   const snapshot = snapshotOf(ctx, sessionId)
   const session = findCashSession(ctx.store, ctx.userId, sessionId)?.session ?? null
   if (!snapshot && !session) return null
-  const base = snapshot?.summary ?? { ...emptySummary(session!, cachedShowExpected(ctx.tenantId)), controlEnabled: true }
+  const base = snapshot?.summary ?? { ...emptySummary(session!, cachedShowExpected(ctx.tenantId), cachedFundsEnabled(ctx.tenantId)), controlEnabled: true }
   // Sin resumen del backend, el cálculo está completo solo si la caja todavía ni se subió: nadie más pudo cargarle algo.
   const open = ctx.store.getByClientId(sessionId)
   const onlyHere = open?.type === 'CASH_SESSION_OPEN' && open.status === 'PENDING'

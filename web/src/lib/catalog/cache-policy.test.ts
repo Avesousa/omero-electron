@@ -18,8 +18,8 @@ describe('matchCatalogRoute', () => {
   })
 
   it('apartados de caja: la lista se cachea; las demás rutas de caja no', () => {
-    expect(matchCatalogRoute('GET', '/api/cash-set-aside-rules', '')).toEqual({ kind: 'cashRules' })
-    expect(matchCatalogRoute('GET', '/api/cash-set-aside-rules/1', '')).toBeNull()
+    expect(matchCatalogRoute('GET', '/api/cash-funds', '')).toEqual({ kind: 'cashFunds' })
+    expect(matchCatalogRoute('GET', '/api/cash-funds/1', '')).toBeNull()
     expect(matchCatalogRoute('GET', '/api/cash-sessions/current', '')).toBeNull()
   })
 

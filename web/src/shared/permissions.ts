@@ -71,6 +71,10 @@ export const PERMISSIONS = [
   { code: 'CAJAS_VER', module: 'Cajas', scope: 'screen', platformOnly: false },
   { code: 'CAJAS_REVISAR', module: 'Cajas', scope: 'action', platformOnly: false },
   { code: 'CAJAS_CORREGIR', module: 'Cajas', scope: 'action', platformOnly: false },
+  // Fondos de caja: saldos, distribución, reservas en Mercado Pago y gastos/compras contra un fondo (el POS no los usa)
+  { code: 'FONDOS_VER', module: 'Fondos', scope: 'screen', platformOnly: false },
+  { code: 'FONDOS_GESTIONAR', module: 'Fondos', scope: 'action', platformOnly: false },
+  { code: 'FONDOS_USAR', module: 'Fondos', scope: 'action', platformOnly: false },
   { code: 'CLIENTES_VER', module: 'Clientes', scope: 'screen', platformOnly: false },
   { code: 'CLIENTES_GESTIONAR', module: 'Clientes', scope: 'action', platformOnly: false },
   { code: 'NEGOCIOS_CROSS_TENANT_VER', module: 'Plataforma', scope: 'screen', platformOnly: true },

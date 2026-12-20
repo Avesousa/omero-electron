@@ -33,10 +33,10 @@ describe('useCashConfig', () => {
     const { result, rerender } = renderHook(({ k }) => useCashConfig({ refreshKey: k }), { initialProps: { k: 1 } })
     await flush()
     expect(result.current.config).toMatchObject({ enabled: true, shortageThreshold: 1000 })
-    expect(fake.calls).toHaveLength(7)
+    expect(fake.calls).toHaveLength(8)
     const same = result.current.config
     await flush(5 * 60_000)
-    expect(fake.calls).toHaveLength(14)
+    expect(fake.calls).toHaveLength(16)
     expect(result.current.config).toBe(same) // sin cambios no se redibuja
     fake.config = { cash_control_enabled: 'false' }
     rerender({ k: 2 })

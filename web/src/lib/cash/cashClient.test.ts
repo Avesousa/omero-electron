@@ -1,7 +1,7 @@
 /** Lado renderer de `lib/cash`: terminal (web/escritorio), configuración, API, vínculo con movimientos y errores. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as client from '@/lib/apiClient'
-import { closeCashSession, fetchCashSummary, fetchCurrentSessions, fetchSetAsideRules, openCashSession, startCashClosing } from './cashApi'
+import { closeCashSession, fetchCashSummary, fetchCurrentSessions, fetchCashFunds, openCashSession, startCashClosing } from './cashApi'
 import { cashError, CASH_OFFLINE_MESSAGE } from './cashErrors'
 import { cashConfigFromEntries, DEFAULT_CASH_CONFIG } from './config'
 import { sendWithCash } from './movementLink'
@@ -91,22 +91,22 @@ describe('cashApi', () => {
     await fetchCashSummary('a')
     await startCashClosing('a', { cutAt: 'c' })
     await closeCashSession('a', { clientId: 'k' } as never)
-    await fetchSetAsideRules()
+    await fetchCashFunds()
     expect(spy.mock.calls.map(([p, o]) => `${o?.method ?? 'GET'} ${p}`)).toEqual([
       'GET /api/cash-sessions/current?terminalKey=t',
       'POST /api/cash-sessions',
       'GET /api/cash-sessions/a/summary',
       'POST /api/cash-sessions/a/closing/start',
       'POST /api/cash-sessions/a/closing',
-      'GET /api/cash-set-aside-rules',
+      'GET /api/cash-funds',
     ])
   })
 
   it('traduce los errores a español y no lanza', async () => {
     vi.spyOn(client, 'apiFetch').mockResolvedValue({ success: false, error: 'Closing pending', code: 'CASH_CLOSING_PENDING' } as never)
-    expect(await fetchSetAsideRules()).toMatchObject({ success: false, error: 'Primero terminá el cierre de la caja pendiente.' })
+    expect(await fetchCashFunds()).toMatchObject({ success: false, error: 'Primero terminá el cierre de la caja pendiente.' })
     vi.spyOn(client, 'apiFetch').mockRejectedValue(new Error('boom'))
-    expect(await fetchSetAsideRules()).toEqual({ success: false, error: CASH_OFFLINE_MESSAGE })
+    expect(await fetchCashFunds()).toEqual({ success: false, error: CASH_OFFLINE_MESSAGE })
   })
 
   it('cashError: conexión, genéricos y mensajes en español', () => {

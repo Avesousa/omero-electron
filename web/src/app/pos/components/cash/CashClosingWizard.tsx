@@ -5,7 +5,7 @@ import { Modal, ModalButton } from '@/app/components/ui/Modal'
 import { formatMoney } from '@/lib/money'
 import { cashSessionLabel } from '../../hooks/useCashSession'
 import type { ClosingResult, ClosingWizard } from '../../hooks/useClosingWizard'
-import { STEP_TITLES, WIZARD_ERRORS, isConcealed, WIZARD_STEPS, sumLines, wizardRemaining, type WizardLine, type WizardStep } from '../../lib/closingWizard'
+import { STEP_TITLES, WIZARD_ERRORS, isConcealed, rowLabel, WIZARD_STEPS, sumLines, wizardRemaining, type WizardLine, type WizardStep } from '../../lib/closingWizard'
 import { CashSummaryView, localNotice } from './CashSummaryView'
 import { differenceLabel, signedMoney } from './format'
 
@@ -173,7 +173,9 @@ function StepBody({ wizard }: { wizard: ClosingWizard }) {
                   className={`pos-card-2 p-4 flex items-center justify-between gap-4 ${selected ? '!border-2 !border-[var(--pos-primary-2)]' : ''}`}
                 >
                   <div>
-                    <div className="font-bold pos-ink">{row.name}</div>
+                    <div className="font-bold pos-ink">{rowLabel(wizard.rows, row)}</div>
+                    {row.fundId === null && wizard.rows.length > 1 && <div className="pos-muted text-sm">Sin asignar a un fondo</div>}
+                    {row.medium === 'MP' && <div className="pos-muted text-sm">Se reserva en Mercado Pago: no sale del cajón</div>}
                     {row.suggested !== null && !concealed && <div className="pos-muted text-sm">Sugerido: {formatMoney(row.suggested)}</div>}
                   </div>
                   <div className="text-3xl font-extrabold pos-num pos-ink">
@@ -222,6 +224,7 @@ function StepBody({ wizard }: { wizard: ClosingWizard }) {
               <Row label="Gasto otros" value={formatMoney(preview.expensesByGroup.OTHER)} />
               <Row label="Compras con caja" value={formatMoney(preview.purchasesCash)} />
               {preview.withdrawals.map((w, i) => <Row key={i} label={`Retiro ${w.name}`} value={formatMoney(w.amount)} />)}
+              {preview.mpReserves.map((r, i) => <Row key={`mp${i}`} label={`Reserva en Mercado Pago ${r.name}`} value={formatMoney(r.amount)} />)}
             </section>
           )}
           <section className="pos-card-2 p-5">

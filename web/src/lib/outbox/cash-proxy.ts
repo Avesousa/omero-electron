@@ -2,13 +2,14 @@ import { randomUUID } from 'node:crypto'
 import { proxyToBackend } from '../backend-proxy'
 import { CASH_CODE_MESSAGES } from '../cash/cashErrors'
 import { closingTotals, fromCents, remainingCash, toCents } from '../cash/cashMath'
-import type { CashSession, CurrentSessions, MovementInput } from '../cash/types'
+import type { CashFund, CashSession, CurrentSessions, MovementInput, MpReserveInput } from '../cash/types'
 import { parseEnvelopeData, PAYMENT_METHODS_SETTING } from '../catalog/snapshot'
 import { getCatalogStore } from '../catalog/store-registry'
 import { tenantFromAuthHeader, userIdFromAuthHeader } from '../catalog/tenant'
 import {
   applyCashRow, asCurrentSessions, deriveCurrent, findCashSession, NO_SESSIONS, saveServerState, type CloseLocalMeta,
 } from './cash-state'
+import { cachedFunds, withdrawalFundId } from './cash-funds'
 import { handleSummary } from './cash-summary'
 import { InvalidRequest, MAX_BODY_BYTES } from './outbox-proxy'
 import { getOutboxStore } from './outbox-registry'
@@ -123,7 +124,7 @@ export function parseOpen(body: Body) {
   }
 }
 
-function parseMovement(raw: unknown, i: number): MovementInput {
+function parseMovement(raw: unknown, i: number, funds: readonly CashFund[] | null): MovementInput {
   const where = `Movimiento ${i + 1}`
   if (!isObj(raw)) throw new InvalidRequest(`${where} inválido`)
   const type = raw.type
@@ -145,13 +146,9 @@ function parseMovement(raw: unknown, i: number): MovementInput {
     if (purchaseId) movement.purchaseId = purchaseId
   }
   if (type === 'WITHDRAWAL') {
-    if (raw.withdrawalKind !== undefined) {
-      if (raw.withdrawalKind !== 'HOME' && raw.withdrawalKind !== 'SET_ASIDE') throw new InvalidRequest(`${where}: retiro inválido`)
-      movement.withdrawalKind = raw.withdrawalKind
-    }
-    if (raw.setAsideRuleId !== undefined && raw.setAsideRuleId !== null) {
-      movement.setAsideRuleId = uuid(raw.setAsideRuleId, `${where}: apartado`)
-    }
+    // Sin fondo (o con uno ilegible) el retiro va a General: el outbox nunca rechaza un cierre por esto.
+    const fundId = withdrawalFundId(raw, funds)
+    if (fundId) movement.fundId = fundId
     if (raw.suggestedAmount !== undefined && raw.suggestedAmount !== null) {
       movement.suggestedAmount = amount(raw.suggestedAmount, `${where}: el sugerido`)
     }
@@ -159,7 +156,25 @@ function parseMovement(raw: unknown, i: number): MovementInput {
   return movement
 }
 
-export function parseClose(body: Body) {
+/** Reservas en Mercado Pago del cierre: no mueven el cajón. Sin fondo legible no se pueden asignar a ninguno. */
+function parseMpReserves(raw: unknown): MpReserveInput[] {
+  if (raw === undefined || raw === null) return []
+  if (!Array.isArray(raw)) throw new InvalidRequest('Las reservas en Mercado Pago son inválidas')
+  if (raw.length > MAX_MOVEMENTS) throw new InvalidRequest('Demasiadas reservas en un cierre')
+  return raw.map((r, i): MpReserveInput => {
+    const where = `Reserva ${i + 1}`
+    if (!isObj(r)) throw new InvalidRequest(`${where} inválida`)
+    const value = amount(r.amount, `${where}: el importe`)
+    if (value <= 0) throw new InvalidRequest(`${where}: el importe debe ser mayor a 0`)
+    const reserve: MpReserveInput = { id: uuid(r.id, `${where}: id`), fundId: uuid(r.fundId, `${where}: fondo`), amount: value }
+    if (r.suggestedAmount !== undefined && r.suggestedAmount !== null) {
+      reserve.suggestedAmount = amount(r.suggestedAmount, `${where}: el sugerido`)
+    }
+    return reserve
+  })
+}
+
+export function parseClose(body: Body, funds: readonly CashFund[] | null = null) {
   if (!Array.isArray(body.movements)) throw new InvalidRequest('Faltan los movimientos del cierre')
   if (body.movements.length > MAX_MOVEMENTS) throw new InvalidRequest('Demasiados movimientos en un cierre')
   const expected = body.posExpectedCash
@@ -168,13 +183,15 @@ export function parseClose(body: Body) {
   }
   const note = text(body.cashierNote, MAX_NOTE + 1)
   if (note && note.length > MAX_NOTE) throw new InvalidRequest(`El comentario admite hasta ${MAX_NOTE} caracteres`)
+  const mpReserves = parseMpReserves(body.mpReserves)
   return {
     clientId: uuid(body.clientId, 'El id del cierre'),
     countedCash: amount(body.countedCash, 'El efectivo contado'),
     // Puede ser negativo (salieron más billetes de los que entraron).
     posExpectedCash: typeof expected === 'number' ? fromCents(toCents(expected)) : null,
     closedAt: instant(body.closedAt, 'La hora del cierre'),
-    movements: body.movements.map(parseMovement),
+    movements: body.movements.map((m, i) => parseMovement(m, i, funds)),
+    ...(mpReserves.length ? { mpReserves } : {}),
     ...(note ? { cashierNote: note } : {}),
   }
 }
@@ -328,7 +345,7 @@ function cashMethodChecker(tenantId: string): (paymentMethodId: string) => boole
 }
 
 function handleClose(ctx: CashContext, sessionId: string, body: Body): Response {
-  const payload = parseClose(body)
+  const payload = parseClose(body, cachedFunds(ctx.tenantId))
   const existing = ctx.store.getByClientId(payload.clientId)
   if (existing && existing.status !== 'FAILED') {
     if (existing.type !== 'CASH_SESSION_CLOSE' || existing.sourceUserId !== ctx.userId || !existing.localMeta) {

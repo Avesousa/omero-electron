@@ -27,6 +27,9 @@ const USER = '99999999-aaaa-bbbb-cccc-000000000001'
 const OTHER_USER = '99999999-aaaa-bbbb-cccc-000000000002'
 const TERMINAL = '5b0e2c1a-1111-4222-8333-444455556666'
 const CASH_METHOD = '00000000-0000-4000-8000-000000000901'
+const FUND_B = '00000000-0000-4000-8000-0000000000b2'
+const HOME_FUND = '00000000-0000-4000-8000-0000000000a1'
+const RESERVE = '00000000-0000-4000-8000-0000000000c3'
 const MP_METHOD = '00000000-0000-4000-8000-000000000902'
 
 function token(userId = USER, tenantId = TENANT, exp = Math.floor(Date.now() / 1000) + 3600): string {
@@ -431,17 +434,19 @@ describe('reglas de la caja sin conexión', () => {
     const m = { id: randomUUID(), amount: 10.005, description: '  Retiro  ', paymentMethodId: CASH_METHOD, businessId: 'b1', purchaseId: 'p1', expenseId: 'x' }
     await close(a, closeBody({
       extra: 1, cashierNote: ' ok ', posExpectedCash: -20,
+      mpReserves: [{ id: RESERVE, fundId: FUND_B, amount: 12.345, suggestedAmount: 7, nombre: 'x' }],
       movements: [
-        { ...m, type: 'WITHDRAWAL', withdrawalKind: 'SET_ASIDE', setAsideRuleId: CASH_METHOD, suggestedAmount: 5 },
+        { ...m, type: 'WITHDRAWAL', fundId: CASH_METHOD.toUpperCase(), withdrawalKind: 'SET_ASIDE', setAsideRuleId: 'otro', suggestedAmount: 5 },
         { ...m, id: randomUUID(), type: 'PURCHASE' },
         { ...m, id: randomUUID(), type: 'EXPENSE', paymentMethodId: null },
       ],
     }))
     const [opening, , closing] = rows().map((r) => JSON.parse(r.payload))
     expect(Object.keys(opening).sort()).toEqual(['id', 'kind', 'openedAt', 'terminalKey', 'terminalKind', 'terminalLabel'])
-    expect(Object.keys(closing).sort()).toEqual(['cashierNote', 'clientId', 'closedAt', 'countedCash', 'movements', 'posExpectedCash', 'sessionId'])
+    expect(Object.keys(closing).sort()).toEqual(['cashierNote', 'clientId', 'closedAt', 'countedCash', 'movements', 'mpReserves', 'posExpectedCash', 'sessionId'])
+    expect(closing.mpReserves).toEqual([{ id: RESERVE, fundId: FUND_B, amount: 12.35, suggestedAmount: 7 }])
     expect(closing).toMatchObject({ cashierNote: 'ok', posExpectedCash: -20 })
-    expect(closing.movements[0]).toEqual({ id: m.id, type: 'WITHDRAWAL', amount: 10.01, description: 'Retiro', withdrawalKind: 'SET_ASIDE', setAsideRuleId: CASH_METHOD, suggestedAmount: 5 })
+    expect(closing.movements[0]).toEqual({ id: m.id, type: 'WITHDRAWAL', amount: 10.01, description: 'Retiro', fundId: CASH_METHOD, suggestedAmount: 5 })
     expect(closing.movements[1]).toEqual({ id: expect.any(String), type: 'PURCHASE', amount: 10.01, description: 'Retiro', purchaseId: 'p1' })
     expect(closing.movements[2]).toEqual({ id: expect.any(String), type: 'EXPENSE', amount: 10.01, description: 'Retiro', paymentMethodId: null, businessId: 'b1' })
   })
@@ -464,13 +469,91 @@ describe('reglas de la caja sin conexión', () => {
     ['movimiento no objeto', () => close(randomUUID(), closeBody({ movements: [1] }))],
     ['tipo de movimiento', () => close(randomUUID(), closeBody({ movements: [{ type: 'X' }] }))],
     ['importe cero', () => close(randomUUID(), closeBody({ movements: [{ id: randomUUID(), type: 'EXPENSE', amount: 0 }] }))],
-    ['retiro inválido', () => close(randomUUID(), closeBody({ movements: [{ id: randomUUID(), type: 'WITHDRAWAL', amount: 1, withdrawalKind: 'X' }] }))],
+    ['retiro con sugerido inválido', () => close(randomUUID(), closeBody({ movements: [{ id: randomUUID(), type: 'WITHDRAWAL', amount: 1, suggestedAmount: -1 }] }))],
+    ['reservas que no son una lista', () => close(randomUUID(), closeBody({ mpReserves: 'x' }))],
+    ['demasiadas reservas', () => close(randomUUID(), closeBody({ mpReserves: Array(201).fill({}) }))],
+    ['reserva que no es un objeto', () => close(randomUUID(), closeBody({ mpReserves: [1] }))],
+    ['reserva sin id', () => close(randomUUID(), closeBody({ mpReserves: [{ fundId: FUND_B, amount: 1 }] }))],
+    ['reserva sin fondo', () => close(randomUUID(), closeBody({ mpReserves: [{ id: RESERVE, fundId: 'x', amount: 1 }] }))],
+    ['reserva en cero', () => close(randomUUID(), closeBody({ mpReserves: [{ id: RESERVE, fundId: FUND_B, amount: 0 }] }))],
+    ['reserva con sugerido inválido', () => close(randomUUID(), closeBody({ mpReserves: [{ id: RESERVE, fundId: FUND_B, amount: 1, suggestedAmount: -3 }] }))],
   ]
   it.each(bad)('400 en español: %s', async (_name, send) => {
     const r = await send()
     expect(r.status).toBe(400)
     expect(r.error).toBeTruthy()
     expect(rows()).toEqual([])
+  })
+
+  describe('fondos en el cierre', () => {
+    const withdrawal = (extra: Record<string, unknown>) => ({ id: randomUUID(), type: 'WITHDRAWAL', amount: 10, ...extra })
+    const closeWith = async (movements: Record<string, unknown>[], funds: unknown[] | null = [{ id: HOME_FUND, systemKey: 'HOME' }]) => {
+      if (funds) getCatalogStore(TENANT)!.upsertSetting('cash_funds', JSON.stringify(funds))
+      const a = randomUUID()
+      await open(a)
+      await startClosing(a)
+      expect((await close(a, closeBody({ movements }))).status).toBe(200)
+      return (JSON.parse(rows().at(-1)!.payload) as { movements: Record<string, unknown>[] }).movements
+    }
+
+    it('el retiro lleva fundId; sin fondo (General) no lleva nada; un fondo ilegible no rechaza el cierre', async () => {
+      const m = await closeWith([withdrawal({ fundId: FUND_B }), withdrawal({}), withdrawal({ fundId: 'no-es-un-uuid' }), withdrawal({ fundId: 7 })])
+      expect(m.map((x) => x.fundId)).toEqual([FUND_B, undefined, undefined, undefined])
+    })
+
+    it('un retiro de una versión anterior: HOME va al fondo Casa si se conoce, un apartado conserva su id y lo desconocido va a General', async () => {
+      const rule = '00000000-0000-4000-8000-0000000000d4'
+      const m = await closeWith([
+        withdrawal({ withdrawalKind: 'HOME' }),
+        withdrawal({ withdrawalKind: 'SET_ASIDE', setAsideRuleId: rule, suggestedAmount: 3 }),
+        withdrawal({ withdrawalKind: 'SET_ASIDE', setAsideRuleId: 'x' }),
+        withdrawal({ withdrawalKind: 'X' }),
+      ])
+      expect(m.map((x) => x.fundId)).toEqual([HOME_FUND, rule, undefined, undefined])
+      expect(m[1].suggestedAmount).toBe(3)
+      for (const x of m) expect(x).not.toHaveProperty('withdrawalKind')
+      for (const x of m) expect(x).not.toHaveProperty('setAsideRuleId')
+    })
+
+    it('sin la lista de fondos, HOME va a General (el backend lo reasigna)', async () => {
+      const m = await closeWith([withdrawal({ withdrawalKind: 'HOME' })], null)
+      expect(m[0]).not.toHaveProperty('fundId')
+    })
+
+    it('las reservas en Mercado Pago no mueven el cajón: el estado local no las descuenta del restante', async () => {
+      const a = randomUUID()
+      await open(a)
+      await startClosing(a)
+      await close(a, closeBody({ countedCash: 900, movements: [withdrawal({ amount: 600 })], mpReserves: [{ id: RESERVE, fundId: FUND_B, amount: 250 }] }))
+      expect((await current()).data.suggestedOpeningAmount).toBe(300)
+    })
+
+    it('un cierre ya encolado con la forma vieja sale con fundId y sin los campos viejos', async () => {
+      goOffline()
+      const a = randomUUID()
+      await open(a)
+      await startClosing(a)
+      getCatalogStore(TENANT)!.upsertSetting('cash_funds', JSON.stringify([{ id: HOME_FUND, systemKey: 'HOME' }]))
+      const clientId = randomUUID()
+      const legacy = {
+        sessionId: a, clientId, countedCash: 10, posExpectedCash: 10, closedAt: new Date().toISOString(),
+        movements: [
+          { id: randomUUID(), type: 'WITHDRAWAL', amount: 5, withdrawalKind: 'HOME' },
+          { id: randomUUID(), type: 'WITHDRAWAL', amount: 2, withdrawalKind: 'SET_ASIDE', setAsideRuleId: FUND_B, suggestedAmount: 2 },
+          { id: randomUUID(), type: 'EXPENSE', amount: 1 },
+        ],
+      }
+      store().enqueue({ clientId, type: 'CASH_SESSION_CLOSE', payload: JSON.stringify(legacy), localMeta: JSON.stringify({ remaining: 3 }) })
+      await reconnect()
+      const sent = sentItems().find((i) => i.clientId === clientId)!.cashClose as { movements: Record<string, unknown>[] }
+      expect(sent.movements).toEqual([
+        { id: expect.any(String), type: 'WITHDRAWAL', amount: 5, fundId: HOME_FUND },
+        { id: expect.any(String), type: 'WITHDRAWAL', amount: 2, fundId: FUND_B, suggestedAmount: 2 },
+        { id: expect.any(String), type: 'EXPENSE', amount: 1 },
+      ])
+      // lo guardado en el outbox no se toca
+      expect(JSON.parse(store().getByClientId(clientId)!.payload).movements[0].withdrawalKind).toBe('HOME')
+    })
   })
 
   it('cuerpo de más de 1 MB → 413', async () => {

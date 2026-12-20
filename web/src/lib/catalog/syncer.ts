@@ -270,8 +270,8 @@ export class CatalogSyncer {
       // un 403 de permiso NO es "no autorizado" (no se olvida el token); un 404 (backend viejo) tampoco es un fallo.
       { path: '/api/customers?onlyActive=true', route: { kind: 'customers' }, optional: true, permissioned: true },
       { path: '/api/customers/fields', route: { kind: 'customerFields' }, optional: true, permissioned: true },
-      // Apartados de caja (sugeridos del cierre sin conexión). Mismo criterio: 403 de permiso o 404 no son un fallo.
-      { path: '/api/cash-set-aside-rules', route: { kind: 'cashRules' }, optional: true, permissioned: true },
+      // Fondos de caja (sugeridos del cierre sin conexión). Mismo criterio: 403 de permiso o 404 no son un fallo.
+      { path: '/api/cash-funds', route: { kind: 'cashFunds' }, optional: true, permissioned: true },
       // Balanza: sin estas claves el POS no sabría interpretar una etiqueta estando sin conexión.
       // Caja: sin las `cash_*` no sabría sin conexión si trabaja por cajas ni cómo cerrarlas.
       ...[...SCALE_CONFIG_KEYS, ...CASH_CONFIG_KEYS].map(key => ({

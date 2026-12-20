@@ -32,6 +32,8 @@ export class FakeCash {
   forced = new Map<string, () => Reply | Promise<Reply>>()
   drafts = new Map<string, unknown>()
   config: Record<string, string> = { cash_control_enabled: 'true' }
+  /** Lista de fondos (`GET /api/cash-funds`). */
+  funds: unknown[] = []
   /** Cifras del resumen de cualquier caja (ejemplo R5: esperado 57.000 con fondo 10.000). */
   figures: Partial<CashSummary> = {
     openingAmount: 10000, salesCount: 3, salesTotal: 80000, salesByGroup: { cash: 50000, transfer: 30000, credit: 0, other: 0 },
@@ -74,7 +76,7 @@ export class FakeCash {
         ? ok({ ...emptySummary(session, true), ...this.figures, session })
         : error(404, 'CASH_SESSION_NOT_FOUND')
     }
-    if (path === '/api/cash-set-aside-rules') return ok([])
+    if (path === '/api/cash-funds') return ok(this.funds)
     const closing = /^\/api\/cash-sessions\/([^/]+)\/closing(\/start)?$/.exec(path)
     if (closing && closing[2]) {
       const pending = cashSession({ ...this.state.open!, status: 'CLOSING', cutAt: body.cutAt })

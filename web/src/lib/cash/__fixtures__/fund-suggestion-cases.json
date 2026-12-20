@@ -1,0 +1,874 @@
+{
+  "description": "Casos compartidos del monto sugerido de un fondo (backend CashFundMath y POS). Cada caso: {name, fund, sessionItems, alreadySetAsideToday, expected{cashSuggested, mpSuggested}}. fund = {scope GLOBAL|BUSINESS|CATEGORY, businessId, categoryId (null en un fondo acotado = su negocio o categoria se borro: sugiere 0), base SALE_TOTAL|COST|PERCENT_OF_SALE|FIXED_AMOUNT|FREE, percent (100 = 100 %), fixedAmount, collectedBasis ALL|CASH_ONLY|BY_METHOD, reserveMp}. sessionItems = una fila por (negocio, categoria, grupo de medio) de las ventas de la caja, con la venta repartida entre los medios de cada venta en proporcion a lo que pago cada uno (parte de una linea = total de la linea x importe efectivo del medio, ya sin vuelto, / total de la venta). group = CASH (efectivo, neto de vuelto) | TRANSFER (Mercado Pago) | CREDIT | OTHER (medios personalizados o sin pago). total y cost son lo que cuentan los reportes (total + ajuste de credito; costo + ajuste de costo): lo fiado y todavia no cobrado no suma. grossTotal y grossCost son la linea sin ese ajuste y son lo que cuenta como cobrado en CASH y TRANSFER (CREDIT y OTHER nunca cuentan como cobrados). businessId y categoryId son null en los items sin producto: solo entran en un fondo GLOBAL. Calculo: ALL = base sobre total/cost de todos los grupos y todo se aparta en efectivo; CASH_ONLY = base sobre grossTotal/grossCost del grupo CASH; BY_METHOD = efectivo sobre el grupo CASH y, solo con reserveMp, Mercado Pago sobre el grupo TRANSFER (sin reserveMp no se aparta). La base es SALE_TOTAL = venta, COST = costo, PERCENT_OF_SALE = venta x percent / 100. FIXED_AMOUNT = max(0, fixedAmount - alreadySetAsideToday), siempre en efectivo (alreadySetAsideToday = SET_ASIDE ya hecho en ese fondo el mismo dia contable). FREE no sugiere. Cada resultado se redondea a 2 decimales HALF_UP y no baja de 0; sin reserveMp mpSuggested = 0. Los importes son numeros JSON: leerlos como decimales exactos.",
+  "version": 1,
+  "cases": [
+    {
+      "name": "ALL: venta total, todo se aparta en efectivo",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "SALE_TOTAL",
+        "percent": null,
+        "fixedAmount": null,
+        "collectedBasis": "ALL",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 300, "cost": 180, "grossTotal": 300, "grossCost": 180},
+        {"businessId": "b1", "categoryId": "c1", "group": "TRANSFER", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 400,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "ALL: costo",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "COST",
+        "percent": null,
+        "fixedAmount": null,
+        "collectedBasis": "ALL",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 300, "cost": 180, "grossTotal": 300, "grossCost": 180},
+        {"businessId": "b1", "categoryId": "c1", "group": "TRANSFER", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 240,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "ALL: porcentaje de la venta",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "PERCENT_OF_SALE",
+        "percent": 10,
+        "fixedAmount": null,
+        "collectedBasis": "ALL",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 300, "cost": 180, "grossTotal": 300, "grossCost": 180},
+        {"businessId": "b1", "categoryId": "c1", "group": "TRANSFER", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 40,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "ALL con reserve_mp: no aparta en Mercado Pago, solo en efectivo",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "SALE_TOTAL",
+        "percent": null,
+        "fixedAmount": null,
+        "collectedBasis": "ALL",
+        "reserveMp": true
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 300, "cost": 180, "grossTotal": 300, "grossCost": 180},
+        {"businessId": "b1", "categoryId": "c1", "group": "TRANSFER", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 400,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "CASH_ONLY: solo lo cobrado en efectivo (venta total)",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "SALE_TOTAL",
+        "percent": null,
+        "fixedAmount": null,
+        "collectedBasis": "CASH_ONLY",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 300, "cost": 180, "grossTotal": 300, "grossCost": 180},
+        {"businessId": "b1", "categoryId": "c1", "group": "TRANSFER", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 300,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "CASH_ONLY: costo de lo cobrado en efectivo",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "COST",
+        "percent": null,
+        "fixedAmount": null,
+        "collectedBasis": "CASH_ONLY",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 300, "cost": 180, "grossTotal": 300, "grossCost": 180},
+        {"businessId": "b1", "categoryId": "c1", "group": "TRANSFER", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 180,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "CASH_ONLY: porcentaje de lo cobrado en efectivo",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "PERCENT_OF_SALE",
+        "percent": 10,
+        "fixedAmount": null,
+        "collectedBasis": "CASH_ONLY",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 300, "cost": 180, "grossTotal": 300, "grossCost": 180},
+        {"businessId": "b1", "categoryId": "c1", "group": "TRANSFER", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 30,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "BY_METHOD con reserve_mp: venta total separada por medio",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "SALE_TOTAL",
+        "percent": null,
+        "fixedAmount": null,
+        "collectedBasis": "BY_METHOD",
+        "reserveMp": true
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 300, "cost": 180, "grossTotal": 300, "grossCost": 180},
+        {"businessId": "b1", "categoryId": "c1", "group": "TRANSFER", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 300,
+        "mpSuggested": 100
+      }
+    },
+    {
+      "name": "BY_METHOD con reserve_mp: costo separado por medio",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "COST",
+        "percent": null,
+        "fixedAmount": null,
+        "collectedBasis": "BY_METHOD",
+        "reserveMp": true
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 300, "cost": 180, "grossTotal": 300, "grossCost": 180},
+        {"businessId": "b1", "categoryId": "c1", "group": "TRANSFER", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 180,
+        "mpSuggested": 60
+      }
+    },
+    {
+      "name": "BY_METHOD con reserve_mp: porcentaje separado por medio",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "PERCENT_OF_SALE",
+        "percent": 10,
+        "fixedAmount": null,
+        "collectedBasis": "BY_METHOD",
+        "reserveMp": true
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 300, "cost": 180, "grossTotal": 300, "grossCost": 180},
+        {"businessId": "b1", "categoryId": "c1", "group": "TRANSFER", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 30,
+        "mpSuggested": 10
+      }
+    },
+    {
+      "name": "BY_METHOD sin reserve_mp: la parte de Mercado Pago no se aparta",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "SALE_TOTAL",
+        "percent": null,
+        "fixedAmount": null,
+        "collectedBasis": "BY_METHOD",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 300, "cost": 180, "grossTotal": 300, "grossCost": 180},
+        {"businessId": "b1", "categoryId": "c1", "group": "TRANSFER", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 300,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "BY_METHOD sin reserve_mp: costo",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "COST",
+        "percent": null,
+        "fixedAmount": null,
+        "collectedBasis": "BY_METHOD",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 300, "cost": 180, "grossTotal": 300, "grossCost": 180},
+        {"businessId": "b1", "categoryId": "c1", "group": "TRANSFER", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 180,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "vuelto: el efectivo ya viene neto, el resto es Mercado Pago",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "SALE_TOTAL",
+        "percent": null,
+        "fixedAmount": null,
+        "collectedBasis": "BY_METHOD",
+        "reserveMp": true
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 50, "cost": 30, "grossTotal": 50, "grossCost": 30},
+        {"businessId": "b1", "categoryId": "c1", "group": "TRANSFER", "total": 50, "cost": 30, "grossTotal": 50, "grossCost": 30}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 50,
+        "mpSuggested": 50
+      }
+    },
+    {
+      "name": "reparto proporcional por linea: categoria c1 por medio",
+      "fund": {
+        "scope": "CATEGORY",
+        "businessId": null,
+        "categoryId": "c1",
+        "base": "SALE_TOTAL",
+        "percent": null,
+        "fixedAmount": null,
+        "collectedBasis": "BY_METHOD",
+        "reserveMp": true
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 60, "cost": 36, "grossTotal": 60, "grossCost": 36},
+        {"businessId": "b1", "categoryId": "c1", "group": "TRANSFER", "total": 40, "cost": 24, "grossTotal": 40, "grossCost": 24},
+        {"businessId": "b1", "categoryId": "c2", "group": "CASH", "total": 30, "cost": 18, "grossTotal": 30, "grossCost": 18},
+        {"businessId": "b1", "categoryId": "c2", "group": "TRANSFER", "total": 20, "cost": 12, "grossTotal": 20, "grossCost": 12}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 60,
+        "mpSuggested": 40
+      }
+    },
+    {
+      "name": "reparto proporcional por linea: categoria c2 por medio",
+      "fund": {
+        "scope": "CATEGORY",
+        "businessId": null,
+        "categoryId": "c2",
+        "base": "SALE_TOTAL",
+        "percent": null,
+        "fixedAmount": null,
+        "collectedBasis": "BY_METHOD",
+        "reserveMp": true
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 60, "cost": 36, "grossTotal": 60, "grossCost": 36},
+        {"businessId": "b1", "categoryId": "c1", "group": "TRANSFER", "total": 40, "cost": 24, "grossTotal": 40, "grossCost": 24},
+        {"businessId": "b1", "categoryId": "c2", "group": "CASH", "total": 30, "cost": 18, "grossTotal": 30, "grossCost": 18},
+        {"businessId": "b1", "categoryId": "c2", "group": "TRANSFER", "total": 20, "cost": 12, "grossTotal": 20, "grossCost": 12}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 30,
+        "mpSuggested": 20
+      }
+    },
+    {
+      "name": "reparto proporcional por linea: global ALL suma las dos lineas",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "SALE_TOTAL",
+        "percent": null,
+        "fixedAmount": null,
+        "collectedBasis": "ALL",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 60, "cost": 36, "grossTotal": 60, "grossCost": 36},
+        {"businessId": "b1", "categoryId": "c1", "group": "TRANSFER", "total": 40, "cost": 24, "grossTotal": 40, "grossCost": 24},
+        {"businessId": "b1", "categoryId": "c2", "group": "CASH", "total": 30, "cost": 18, "grossTotal": 30, "grossCost": 18},
+        {"businessId": "b1", "categoryId": "c2", "group": "TRANSFER", "total": 20, "cost": 12, "grossTotal": 20, "grossCost": 12}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 150,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "credito pendiente: ni la venta total ni lo cobrado cuentan lo fiado",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "SALE_TOTAL",
+        "percent": null,
+        "fixedAmount": null,
+        "collectedBasis": "ALL",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 50, "cost": 30, "grossTotal": 100, "grossCost": 60},
+        {"businessId": "b1", "categoryId": "c1", "group": "CREDIT", "total": 50, "cost": 30, "grossTotal": 100, "grossCost": 60}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 100,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "credito pendiente: costo cobrado (CASH_ONLY)",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "COST",
+        "percent": null,
+        "fixedAmount": null,
+        "collectedBasis": "CASH_ONLY",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 50, "cost": 30, "grossTotal": 100, "grossCost": 60},
+        {"businessId": "b1", "categoryId": "c1", "group": "CREDIT", "total": 50, "cost": 30, "grossTotal": 100, "grossCost": 60}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 60,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "credito ya cobrado en otro medio: ALL cuenta toda la venta",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "SALE_TOTAL",
+        "percent": null,
+        "fixedAmount": null,
+        "collectedBasis": "ALL",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60},
+        {"businessId": "b1", "categoryId": "c1", "group": "CREDIT", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 200,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "credito ya cobrado en otro medio: CASH_ONLY solo el efectivo de la venta",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "SALE_TOTAL",
+        "percent": null,
+        "fixedAmount": null,
+        "collectedBasis": "CASH_ONLY",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60},
+        {"businessId": "b1", "categoryId": "c1", "group": "CREDIT", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 100,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "otros medios no cuentan como cobrados (CASH_ONLY)",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "SALE_TOTAL",
+        "percent": null,
+        "fixedAmount": null,
+        "collectedBasis": "CASH_ONLY",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60},
+        {"businessId": "b1", "categoryId": "c1", "group": "OTHER", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 100,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "otros medios si cuentan en la venta total (ALL)",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "SALE_TOTAL",
+        "percent": null,
+        "fixedAmount": null,
+        "collectedBasis": "ALL",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60},
+        {"businessId": "b1", "categoryId": "c1", "group": "OTHER", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 200,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "alcance negocio b1: suma sus categorias",
+      "fund": {
+        "scope": "BUSINESS",
+        "businessId": "b1",
+        "categoryId": null,
+        "base": "SALE_TOTAL",
+        "percent": null,
+        "fixedAmount": null,
+        "collectedBasis": "ALL",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60},
+        {"businessId": "b1", "categoryId": "c2", "group": "CASH", "total": 200, "cost": 120, "grossTotal": 200, "grossCost": 120},
+        {"businessId": "b2", "categoryId": "c3", "group": "CASH", "total": 400, "cost": 240, "grossTotal": 400, "grossCost": 240},
+        {"businessId": null, "categoryId": null, "group": "CASH", "total": 50, "cost": 0, "grossTotal": 50, "grossCost": 0}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 300,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "alcance negocio b2",
+      "fund": {
+        "scope": "BUSINESS",
+        "businessId": "b2",
+        "categoryId": null,
+        "base": "COST",
+        "percent": null,
+        "fixedAmount": null,
+        "collectedBasis": "ALL",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60},
+        {"businessId": "b1", "categoryId": "c2", "group": "CASH", "total": 200, "cost": 120, "grossTotal": 200, "grossCost": 120},
+        {"businessId": "b2", "categoryId": "c3", "group": "CASH", "total": 400, "cost": 240, "grossTotal": 400, "grossCost": 240},
+        {"businessId": null, "categoryId": null, "group": "CASH", "total": 50, "cost": 0, "grossTotal": 50, "grossCost": 0}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 240,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "alcance categoria c2",
+      "fund": {
+        "scope": "CATEGORY",
+        "businessId": null,
+        "categoryId": "c2",
+        "base": "PERCENT_OF_SALE",
+        "percent": 50,
+        "fixedAmount": null,
+        "collectedBasis": "ALL",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60},
+        {"businessId": "b1", "categoryId": "c2", "group": "CASH", "total": 200, "cost": 120, "grossTotal": 200, "grossCost": 120},
+        {"businessId": "b2", "categoryId": "c3", "group": "CASH", "total": 400, "cost": 240, "grossTotal": 400, "grossCost": 240},
+        {"businessId": null, "categoryId": null, "group": "CASH", "total": 50, "cost": 0, "grossTotal": 50, "grossCost": 0}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 100,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "alcance global incluye lo que no tiene negocio (items sin producto)",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "SALE_TOTAL",
+        "percent": null,
+        "fixedAmount": null,
+        "collectedBasis": "ALL",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60},
+        {"businessId": "b1", "categoryId": "c2", "group": "CASH", "total": 200, "cost": 120, "grossTotal": 200, "grossCost": 120},
+        {"businessId": "b2", "categoryId": "c3", "group": "CASH", "total": 400, "cost": 240, "grossTotal": 400, "grossCost": 240},
+        {"businessId": null, "categoryId": null, "group": "CASH", "total": 50, "cost": 0, "grossTotal": 50, "grossCost": 0}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 750,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "alcance sin destino (negocio borrado): sugiere 0",
+      "fund": {
+        "scope": "BUSINESS",
+        "businessId": null,
+        "categoryId": null,
+        "base": "SALE_TOTAL",
+        "percent": null,
+        "fixedAmount": null,
+        "collectedBasis": "ALL",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60},
+        {"businessId": "b1", "categoryId": "c2", "group": "CASH", "total": 200, "cost": 120, "grossTotal": 200, "grossCost": 120},
+        {"businessId": "b2", "categoryId": "c3", "group": "CASH", "total": 400, "cost": 240, "grossTotal": 400, "grossCost": 240},
+        {"businessId": null, "categoryId": null, "group": "CASH", "total": 50, "cost": 0, "grossTotal": 50, "grossCost": 0}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 0,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "alcance sin destino (categoria borrada): sugiere 0 aunque sea monto fijo",
+      "fund": {
+        "scope": "CATEGORY",
+        "businessId": null,
+        "categoryId": null,
+        "base": "FIXED_AMOUNT",
+        "percent": null,
+        "fixedAmount": 500,
+        "collectedBasis": "ALL",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60},
+        {"businessId": "b1", "categoryId": "c2", "group": "CASH", "total": 200, "cost": 120, "grossTotal": 200, "grossCost": 120},
+        {"businessId": "b2", "categoryId": "c3", "group": "CASH", "total": 400, "cost": 240, "grossTotal": 400, "grossCost": 240},
+        {"businessId": null, "categoryId": null, "group": "CASH", "total": 50, "cost": 0, "grossTotal": 50, "grossCost": 0}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 0,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "monto fijo: primer cierre del dia",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "FIXED_AMOUNT",
+        "percent": null,
+        "fixedAmount": 1000,
+        "collectedBasis": "ALL",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 300, "cost": 180, "grossTotal": 300, "grossCost": 180},
+        {"businessId": "b1", "categoryId": "c1", "group": "TRANSFER", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 1000,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "monto fijo: segundo cierre del mismo dia descuenta lo ya apartado",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "FIXED_AMOUNT",
+        "percent": null,
+        "fixedAmount": 1000,
+        "collectedBasis": "ALL",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 300, "cost": 180, "grossTotal": 300, "grossCost": 180},
+        {"businessId": "b1", "categoryId": "c1", "group": "TRANSFER", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60}
+      ],
+      "alreadySetAsideToday": 400,
+      "expected": {
+        "cashSuggested": 600,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "monto fijo: ya apartado el total, no sugiere",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "FIXED_AMOUNT",
+        "percent": null,
+        "fixedAmount": 1000,
+        "collectedBasis": "ALL",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 300, "cost": 180, "grossTotal": 300, "grossCost": 180},
+        {"businessId": "b1", "categoryId": "c1", "group": "TRANSFER", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60}
+      ],
+      "alreadySetAsideToday": 1000,
+      "expected": {
+        "cashSuggested": 0,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "monto fijo: apartado de mas, piso 0",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "FIXED_AMOUNT",
+        "percent": null,
+        "fixedAmount": 1000,
+        "collectedBasis": "ALL",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 300, "cost": 180, "grossTotal": 300, "grossCost": 180},
+        {"businessId": "b1", "categoryId": "c1", "group": "TRANSFER", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60}
+      ],
+      "alreadySetAsideToday": 1500,
+      "expected": {
+        "cashSuggested": 0,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "monto fijo no reserva en Mercado Pago aunque reserve_mp",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "FIXED_AMOUNT",
+        "percent": null,
+        "fixedAmount": 1000,
+        "collectedBasis": "BY_METHOD",
+        "reserveMp": true
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 300, "cost": 180, "grossTotal": 300, "grossCost": 180},
+        {"businessId": "b1", "categoryId": "c1", "group": "TRANSFER", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 1000,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "monto fijo sin ventas igual se sugiere",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "FIXED_AMOUNT",
+        "percent": null,
+        "fixedAmount": 250,
+        "collectedBasis": "ALL",
+        "reserveMp": false
+      },
+      "sessionItems": [],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 250,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "libre: no sugiere",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "FREE",
+        "percent": null,
+        "fixedAmount": null,
+        "collectedBasis": "ALL",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 300, "cost": 180, "grossTotal": 300, "grossCost": 180},
+        {"businessId": "b1", "categoryId": "c1", "group": "TRANSFER", "total": 100, "cost": 60, "grossTotal": 100, "grossCost": 60}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 0,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "sin ventas: 0",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "SALE_TOTAL",
+        "percent": null,
+        "fixedAmount": null,
+        "collectedBasis": "BY_METHOD",
+        "reserveMp": true
+      },
+      "sessionItems": [],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 0,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "redondeo HALF_UP: 12,5 % de 100,05 = 12,50625",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "PERCENT_OF_SALE",
+        "percent": 12.5,
+        "fixedAmount": null,
+        "collectedBasis": "ALL",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 100.05, "cost": 50, "grossTotal": 100.05, "grossCost": 50}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 12.51,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "redondeo HALF_UP en el medio centavo: 10 % de 0,05",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "PERCENT_OF_SALE",
+        "percent": 10,
+        "fixedAmount": null,
+        "collectedBasis": "ALL",
+        "reserveMp": false
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 0.05, "cost": 0.02, "grossTotal": 0.05, "grossCost": 0.02}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 0.01,
+        "mpSuggested": 0
+      }
+    },
+    {
+      "name": "redondeo de cada medio por separado",
+      "fund": {
+        "scope": "GLOBAL",
+        "businessId": null,
+        "categoryId": null,
+        "base": "PERCENT_OF_SALE",
+        "percent": 15,
+        "fixedAmount": null,
+        "collectedBasis": "BY_METHOD",
+        "reserveMp": true
+      },
+      "sessionItems": [
+        {"businessId": "b1", "categoryId": "c1", "group": "CASH", "total": 33.33, "cost": 20, "grossTotal": 33.33, "grossCost": 20},
+        {"businessId": "b1", "categoryId": "c1", "group": "TRANSFER", "total": 66.67, "cost": 40, "grossTotal": 66.67, "grossCost": 40}
+      ],
+      "alreadySetAsideToday": 0,
+      "expected": {
+        "cashSuggested": 5.0,
+        "mpSuggested": 10.0
+      }
+    }
+  ]
+}

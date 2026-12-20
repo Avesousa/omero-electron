@@ -226,8 +226,8 @@ describe('movimientos', () => {
     expect(fields).toEqual({ cashSessionId: fake.state.open!.id })
   })
 
-  it('escritorio: pide los apartados para dejarlos en la caché local; en web o sin permiso de cierre no', async () => {
-    const rules = () => fake.calls.filter(c => c.path === '/api/cash-set-aside-rules').length
+  it('escritorio: pide los fondos para dejarlos en la caché local; en web o sin permiso de cierre no', async () => {
+    const rules = () => fake.calls.filter(c => c.path === '/api/cash-funds').length
     await mount()
     expect(rules()).toBe(0)
     resetTerminalCache()

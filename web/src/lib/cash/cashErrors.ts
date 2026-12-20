@@ -14,7 +14,11 @@ export const CASH_CODE_MESSAGES: Record<string, string> = {
   CASH_CORRECTION_REASON_REQUIRED: 'Escribí el motivo de la corrección.',
   CASH_ALLOCATION_EXCEEDS: 'El monto supera el saldo disponible de la caja.',
   CASH_SOURCE_REQUIRED: 'Indicá de qué caja salió el dinero.',
-  CASH_SET_ASIDE_RULE_INVALID: 'Uno de los apartados no es válido. Revisá los retiros.',
+  FUND_INVALID: 'Uno de los fondos no es válido. Revisá los retiros.',
+  FUNDS_DISABLED: 'Los fondos están desactivados: todo el retiro va a un solo lugar. Volvé a cargar el cierre.',
+  FUND_INACTIVE: 'Uno de los fondos está desactivado. Revisá los retiros.',
+  FUND_NOT_AT_CLOSING: 'Uno de los fondos ya no se aparta en el cierre. Revisá los retiros.',
+  FUND_MP_NOT_ENABLED: 'Uno de los fondos no reserva en Mercado Pago. Revisá los retiros.',
   CASH_TERMINAL_NOT_RENAMABLE: 'Ese equipo no se puede renombrar.',
 }
 

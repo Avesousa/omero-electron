@@ -13,6 +13,8 @@ export const CASH_CONFIG_KEYS = [
   'cash_surplus_threshold',
   'cash_open_warning_hours',
   'cash_home_label',
+  // Fondos: sin conexión el servidor local lo lee de su caché para saber si el cierre divide el retiro por fondo.
+  'cash_funds_enabled',
 ] as const
 export type CashConfigKey = (typeof CASH_CONFIG_KEYS)[number]
 

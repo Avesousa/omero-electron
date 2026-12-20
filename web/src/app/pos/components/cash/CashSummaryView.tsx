@@ -49,7 +49,7 @@ export function CashSummaryView({ summary, blind = false, revealed = false }: Pr
     : summary.creditCollections
   const expenses = concealed ? [] : (Object.keys(GROUP_LABEL) as (keyof typeof GROUP_LABEL)[]).filter(k => summary.expenses[k] !== 0)
   const expenseItems = concealed ? [] : summary.expenses.items
-  const setAsides = concealed ? [] : summary.setAsides.filter(s => s.showInSummary)
+  const funds = concealed || !summary.fundsEnabled ? [] : (summary.funds ?? []).filter(f => f.showInSummary)
 
   return (
     <div className="space-y-4" data-testid="cash-summary">
@@ -115,10 +115,15 @@ export function CashSummaryView({ summary, blind = false, revealed = false }: Pr
         </section>
       )}
 
-      {setAsides.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" data-testid="cash-set-asides">
-          {setAsides.map(s => (
-            <Figure key={s.ruleId} label={`Ventas ${s.name}`} value={formatMoney(s.saleTotal)} note={`A apartar: ${formatMoney(s.suggestedAmount)}`} />
+      {funds.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" data-testid="cash-funds">
+          {funds.map(f => (
+            <Figure
+              key={f.fundId}
+              label={`A apartar · ${f.name}`}
+              value={formatMoney(f.cashSuggested)}
+              note={f.reserveMp ? `En Mercado Pago: ${formatMoney(f.mpSuggested)}` : undefined}
+            />
           ))}
         </div>
       )}

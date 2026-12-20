@@ -47,7 +47,7 @@ export function matchCatalogRoute(method: string, pathname: string, search: stri
   if (path === '/api/products') return { kind: 'products' }
   if (path === '/api/promotions') return { kind: 'promotions' }
   if (path === '/api/payment-methods/active') return { kind: 'paymentMethods' }
-  if (path === '/api/cash-set-aside-rules') return { kind: 'cashRules' }
+  if (path === '/api/cash-funds') return { kind: 'cashFunds' }
 
   const configPrefix = '/api/business/config/'
   if (path.startsWith(configPrefix)) {

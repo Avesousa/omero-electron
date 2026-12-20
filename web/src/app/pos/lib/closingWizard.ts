@@ -4,7 +4,9 @@
  *   Pasos: resumen → contado → gastos → compras → retiros → restante → confirmación (→ diferencia, si corresponde)
  *   Enter avanza (o agrega la línea que se está cargando) · Esc borra lo tipeado o vuelve · Tab sale (queda el borrador)
  *   Gastos y compras: dígitos = importe · + agrega · - quita la última · / cambia el medio (gastos) · * descripción
- *   Retiros: dígitos = importe de la fila · Enter / flecha abajo siguiente · - / flecha arriba anterior · + usa el sugerido
+ *   Retiros: una fila por fondo que se aparta en el cierre (efectivo y, si reserva en Mercado Pago, también esa parte)
+ *     más el retiro sin dividir (fondo General). Dígitos = importe de la fila · Enter / flecha abajo siguiente ·
+ *     - / flecha arriba anterior · + usa el sugerido
  *   Resumen, restante y confirmación: 8 / 2 (o flechas) desplazan
  *
  * El importe de cada paso queda en el borrador (`draftFromState` / `stateFromDraft`): se puede salir y retomar.
@@ -16,7 +18,7 @@ import { computeCash, closingTotals, fromCents, remainingCash, sumAmounts, toCen
 import type { CashConfig } from '@/lib/cash/config'
 import type { CashClosingDraft } from '@/lib/cash/draftStore'
 import { expectedFromSummary } from '@/lib/cash/summary'
-import type { CashSummary, MovementInput, PaymentGroup, ReviewTrigger, WithdrawalKind } from '@/lib/cash/types'
+import type { CashFund, CashSummary, FundSuggestion, MovementInput, MpReserveInput, PaymentGroup, ReviewTrigger } from '@/lib/cash/types'
 import type { PaymentMethodKind } from '@/shared/constants/paymentMethods'
 import { parseCashAmount, typeCashAmount } from './cashAmount'
 
@@ -35,7 +37,9 @@ export const STEP_TITLES: Record<WizardStep, string> = {
   difference: 'Hay una diferencia',
 }
 
-export const HOME_ROW = 'HOME'
+/** Fila del retiro sin dividir: va al fondo General (sin `fundId`). */
+export const GENERAL_ROW = 'GENERAL'
+export const GENERAL_NAME = 'Retiro'
 export const DEFAULT_EXPENSE_DESCRIPTION = 'Gasto al cierre'
 export const DEFAULT_PURCHASE_DESCRIPTION = 'Compra con plata de la caja'
 export const MAX_NOTE = 500
@@ -68,13 +72,18 @@ export interface WizardLine {
   paymentMethodId: string | null
 }
 
+/** Con qué sale lo apartado: `CASH` sale del cajón; `MP` es una reserva en Mercado Pago que no lo mueve. */
+export type WithdrawalMedium = 'CASH' | 'MP'
+
 export interface WithdrawalValue {
-  /** Id del movimiento (estable). */
+  /** Id del movimiento (efectivo) o de la reserva (Mercado Pago); estable. */
   id: string
   input: string
-  /** Nombre y sugerido recordados, por si el apartado ya no viene en el resumen. */
+  /** Nombre, sugerido, fondo y medio recordados, por si el fondo ya no viene en el resumen. */
   name?: string
   suggested?: number
+  fundId?: string | null
+  medium?: WithdrawalMedium
 }
 
 export interface WizardState {
@@ -86,7 +95,7 @@ export interface WizardState {
   purchases: WizardLine[]
   /** Línea que se está cargando (gastos y compras). */
   entry: { amount: string; description: string; method: number }
-  /** Por clave de fila: `HOME` o el id del apartado. */
+  /** Por clave de fila: `GENERAL`, `<fondo>:CASH` o `<fondo>:MP`. */
   withdrawals: Record<string, WithdrawalValue>
   row: number
   note: string
@@ -98,10 +107,14 @@ export interface WizardState {
 
 export interface WithdrawalRow {
   key: string
-  kind: WithdrawalKind
+  /** null = fondo General (el retiro viaja sin `fundId`). */
+  fundId: string | null
+  medium: WithdrawalMedium
   name: string
   suggested: number | null
 }
+
+export const rowKey = (fundId: string | null, medium: WithdrawalMedium): string => (fundId === null ? GENERAL_ROW : `${fundId}:${medium}`)
 
 const emptyEntry = () => ({ amount: '', description: '', method: 0 })
 
@@ -119,38 +132,72 @@ export function initialWizardState(): WizardState {
 export const isConcealed = (state: WizardState, blind: boolean): boolean =>
   blind && !state.countLocked && state.step !== 'confirm' && state.step !== 'difference'
 
-/** Filas de retiros: «Casa», los apartados activos del negocio y los que ya tengan algo cargado. */
-export function withdrawalRows(summary: CashSummary | null, state: WizardState, homeLabel: string): WithdrawalRow[] {
-  const rows: WithdrawalRow[] = [{ key: HOME_ROW, kind: 'HOME', name: homeLabel, suggested: null }]
-  for (const s of summary?.setAsides ?? []) {
-    rows.push({ key: s.ruleId, kind: 'SET_ASIDE', name: s.name, suggested: s.suggestedAmount })
+/**
+ * Filas de retiros: el retiro sin dividir (General), una por cada fondo del resumen que se aparta en el cierre (más la de
+ * Mercado Pago si reserva ahí) y las que ya tengan algo cargado. Con los fondos apagados queda solo el retiro General.
+ * El resumen trae a General como un fondo más, con `systemKey: 'GENERAL'`: esa fila es la del retiro sin dividir y no se repite.
+ * `funds` (la lista cacheada de `GET /api/cash-funds`) solo sirve con un backend que todavía no informa `systemKey`.
+ */
+export function withdrawalRows(summary: CashSummary | null, state: WizardState, funds: readonly CashFund[] | null): WithdrawalRow[] {
+  const inSummary = summary?.fundsEnabled ? summary.funds ?? [] : []
+  const cachedGeneral = funds?.find(f => f.systemKey === 'GENERAL')
+  const isGeneral = (f: FundSuggestion) => f.systemKey === 'GENERAL' || (f.systemKey === undefined && f.fundId === cachedGeneral?.id)
+  const generalName = inSummary.find(isGeneral)?.name || cachedGeneral?.name || GENERAL_NAME
+  const rows: WithdrawalRow[] = [{ key: GENERAL_ROW, fundId: null, medium: 'CASH', name: generalName, suggested: null }]
+  for (const f of inSummary) {
+    if (isGeneral(f)) continue
+    rows.push({ key: rowKey(f.fundId, 'CASH'), fundId: f.fundId, medium: 'CASH', name: f.name, suggested: f.cashSuggested })
+    if (f.reserveMp) rows.push({ key: rowKey(f.fundId, 'MP'), fundId: f.fundId, medium: 'MP', name: f.name, suggested: f.mpSuggested })
   }
+  // Con los fondos apagados lo que quedó cargado en un fondo (el negocio los apagó con el cierre a medias) pasa a General.
+  const fundsOff = !!summary && !summary.fundsEnabled
   for (const [key, value] of Object.entries(state.withdrawals)) {
-    if (!rows.some(r => r.key === key)) {
-      rows.push({ key, kind: 'SET_ASIDE', name: value.name ?? 'Apartado', suggested: value.suggested ?? null })
+    if (rows.some(r => r.key === key)) continue
+    const medium = value.medium ?? 'CASH'
+    if (fundsOff) {
+      if (medium === 'CASH') rows.push({ key, fundId: null, medium, name: value.name ?? generalName, suggested: null })
+      continue
     }
+    rows.push({ key, fundId: value.fundId ?? null, medium, name: value.name ?? 'Fondo', suggested: value.suggested ?? null })
   }
   return rows
 }
 
-/** Movimientos del cierre tal como viajan (solo importes mayores a 0). */
+/** Nombre de la fila en pantalla: un fondo que reserva en Mercado Pago tiene dos filas y se distinguen por el medio. */
+export function rowLabel(rows: readonly WithdrawalRow[], row: WithdrawalRow): string {
+  if (row.fundId === null) return row.name
+  if (row.medium === 'MP') return `${row.name} · Mercado Pago`
+  return rows.some(r => r.fundId === row.fundId && r.medium === 'MP') ? `${row.name} · Efectivo` : row.name
+}
+
+function filledRows(state: WizardState, rows: WithdrawalRow[], medium: WithdrawalMedium) {
+  return rows.flatMap(row => {
+    const value = state.withdrawals[row.key]
+    const amount = value ? parseCashAmount(value.input) : undefined
+    return value && amount && row.medium === medium ? [{ row, value, amount }] : []
+  })
+}
+
+/** Movimientos del cierre tal como viajan (solo importes mayores a 0). Los retiros son siempre efectivo. */
 export function movementsOf(state: WizardState, rows: WithdrawalRow[]): MovementInput[] {
   const expenses: MovementInput[] = state.expenses.map(l => ({
     id: l.id, type: 'EXPENSE', amount: l.amount, description: l.description,
     ...(l.paymentMethodId ? { paymentMethodId: l.paymentMethodId } : {}),
   }))
   const purchases: MovementInput[] = state.purchases.map(l => ({ id: l.id, type: 'PURCHASE', amount: l.amount, description: l.description }))
-  const withdrawals: MovementInput[] = rows.flatMap(row => {
-    const value = state.withdrawals[row.key]
-    const amount = value ? parseCashAmount(value.input) : undefined
-    if (!value || !amount) return []
-    return [{
-      id: value.id, type: 'WITHDRAWAL' as const, amount, description: row.name, withdrawalKind: row.kind,
-      ...(row.kind === 'SET_ASIDE' ? { setAsideRuleId: row.key } : {}),
-      ...(row.suggested !== null ? { suggestedAmount: row.suggested } : {}),
-    }]
-  })
+  const withdrawals: MovementInput[] = filledRows(state, rows, 'CASH').map(({ row, value, amount }) => ({
+    id: value.id, type: 'WITHDRAWAL' as const, amount, description: row.name,
+    ...(row.fundId ? { fundId: row.fundId } : {}),
+    ...(row.suggested !== null ? { suggestedAmount: row.suggested } : {}),
+  }))
   return [...expenses, ...purchases, ...withdrawals]
+}
+
+/** Reservas en Mercado Pago de los fondos que las admiten: no mueven el cajón ni entran en el restante. */
+export function mpReservesOf(state: WizardState, rows: WithdrawalRow[]): MpReserveInput[] {
+  return filledRows(state, rows, 'MP').flatMap(({ row, value, amount }) => row.fundId
+    ? [{ id: value.id, fundId: row.fundId, amount, ...(row.suggested !== null ? { suggestedAmount: row.suggested } : {}) }]
+    : [])
 }
 
 export function draftFromState(state: WizardState, rows: WithdrawalRow[]) {
@@ -160,9 +207,13 @@ export function draftFromState(state: WizardState, rows: WithdrawalRow[]) {
     countedCash: parseCashAmount(state.counted) ?? null,
     countLocked: state.countLocked,
     movements: movementsOf(state, rows),
+    mpReserves: mpReservesOf(state, rows),
     cashierNote: state.note || undefined,
   }
 }
+
+/** Retiro de un borrador de una versión anterior: tenía `withdrawalKind` y, en un apartado, `setAsideRuleId`. */
+type LegacyWithdrawal = MovementInput & { withdrawalKind?: 'HOME' | 'SET_ASIDE'; setAsideRuleId?: string }
 
 export function stateFromDraft(draft: CashClosingDraft | null): WizardState {
   const state = initialWizardState()
@@ -170,12 +221,19 @@ export function stateFromDraft(draft: CashClosingDraft | null): WizardState {
   const counted = typeof draft.countedCash === 'number' ? String(draft.countedCash) : ''
   for (const m of draft.movements) {
     if (m.type === 'WITHDRAWAL') {
-      const key = m.withdrawalKind === 'SET_ASIDE' && m.setAsideRuleId ? m.setAsideRuleId : HOME_ROW
-      state.withdrawals[key] = { id: m.id, input: String(m.amount), name: m.description, suggested: m.suggestedAmount }
+      // Los apartados se convirtieron en fondos con el mismo id; el retiro «Casa» queda en General (se reparte después).
+      const legacy = m as LegacyWithdrawal
+      const fundId = m.fundId ?? (legacy.withdrawalKind === 'SET_ASIDE' ? legacy.setAsideRuleId ?? null : null)
+      state.withdrawals[rowKey(fundId, 'CASH')] = {
+        id: m.id, input: String(m.amount), name: m.description, suggested: m.suggestedAmount, fundId, medium: 'CASH',
+      }
     } else {
       const line = { id: m.id, amount: m.amount, description: m.description ?? '', paymentMethodId: m.paymentMethodId ?? null }
       ;(m.type === 'EXPENSE' ? state.expenses : state.purchases).push(line)
     }
+  }
+  for (const r of draft.mpReserves ?? []) {
+    state.withdrawals[rowKey(r.fundId, 'MP')] = { id: r.id, input: String(r.amount), suggested: r.suggestedAmount, fundId: r.fundId, medium: 'MP' }
   }
   let step: WizardStep = WIZARD_STEPS[draft.step ?? 0] ?? 'summary'
   // Sin el efectivo contado no se puede seguir más allá de ese paso.
@@ -206,6 +264,8 @@ export interface ClosingPreview extends CashResult {
   closingPurchasesCash: number
   withdrawalsTotal: number
   withdrawals: { name: string; amount: number }[]
+  /** Reservas en Mercado Pago (no entran en los retiros ni en el restante). */
+  mpReserves: { name: string; amount: number }[]
 }
 
 const GROUP: Record<PaymentMethodKind, PaymentGroup> = { CASH: 'CASH', MERCADOPAGO: 'TRANSFER', CREDIT: 'CREDIT', CUSTOM: 'OTHER' }
@@ -261,6 +321,7 @@ export function closingPreview(
     expected,
     expensesByGroup,
     withdrawals: movements.filter(m => m.type === 'WITHDRAWAL').map(m => ({ name: m.description ?? '', amount: m.amount })),
+    mpReserves: filledRows(state, rows, 'MP').map(({ row, amount }) => ({ name: row.name, amount })),
   }
 }
 
@@ -350,7 +411,8 @@ function linesKey(state: WizardState, key: string, ctx: WizardContext): WizardTr
 function setWithdrawal(state: WizardState, row: WithdrawalRow, input: string, ctx: WizardContext): WizardState {
   const previous = state.withdrawals[row.key]
   const value: WithdrawalValue = {
-    id: previous?.id ?? ctx.newId(), input, name: row.name, ...(row.suggested !== null ? { suggested: row.suggested } : {}),
+    id: previous?.id ?? ctx.newId(), input, name: row.name, fundId: row.fundId, medium: row.medium,
+    ...(row.suggested !== null ? { suggested: row.suggested } : {}),
   }
   return { ...state, withdrawals: { ...state.withdrawals, [row.key]: value } }
 }
