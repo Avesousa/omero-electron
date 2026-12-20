@@ -25,14 +25,14 @@ export const useKeyboard = (onKeyPress: (key: string) => void) => {
         'NumpadAdd': '+', 'NumpadSubtract': '-', 'NumpadEnter': 'Enter', 
         'Enter': 'Enter', 'NumpadDecimal': '.', 'Period': '.',
         'ShiftLeft': 'Shift', 'ShiftRight': 'Shift', 'Backspace': 'Backspace',
-        'NumpadMultiply': '*', 'Escape': 'Escape', 'Slash': '/', 'NumpadDivide': '/'
+        'KeyP': 'P', 'NumpadMultiply': '*', 'Escape': 'Escape', 'Slash': '/', 'NumpadDivide': '/'
       }
 
       const mappedKey = keyMap[e.code] || e.key
       
       // Only allow numeric keypad keys and specific control keys
       const allowedKeys = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 
-                          '.', '+', '-', 'Enter', 'Shift', 'Backspace', '*', 'Escape', '/']
+                          '.', '+', '-', 'Enter', 'Shift', 'Backspace', '*', 'Escape', '/', 'p', 'P']
       
       if (allowedKeys.includes(mappedKey)) {
         onKeyPress(mappedKey)

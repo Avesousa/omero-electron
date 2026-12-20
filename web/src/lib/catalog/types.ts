@@ -4,13 +4,14 @@
  */
 
 /** Recursos de catálogo que se cachean. */
-export type CatalogResource = 'products' | 'promotions'
+export type CatalogResource = 'products' | 'promotions' | 'discounts'
 
 /** Lecturas del backend que la capa de datos sabe servir desde la caché. */
 export type CatalogRoute =
   | { kind: 'products' } // GET /api/products (lista completa, sin query)
   | { kind: 'stockDelta'; since: number } // GET /api/products/stock?since=<n> (cambios de stock desde esa versión)
   | { kind: 'product'; code: string } // GET /api/products/{code}
+  | { kind: 'discounts' }
   | { kind: 'promotions' } // GET /api/promotions (lista completa, sin query)
   | { kind: 'setting'; key: string } // GET /api/business/config/{key} (p. ej. mp_offline)
   | { kind: 'paymentMethods' } // GET /api/payment-methods/active (medios del cobro; se guarda como setting `payment_methods`)
@@ -57,6 +58,7 @@ export interface CatalogStore {
    */
   replaceProducts(items: ProductLike[], now?: Date, etag?: string | null): SnapshotResult
   /** Reemplaza TODAS las promociones en una transacción (mismo criterio de `etag`). */
+  replaceDiscounts(items: PromotionLike[], now?: Date, etag?: string | null): SnapshotResult
   replacePromotions(items: PromotionLike[], now?: Date, etag?: string | null): SnapshotResult
   /** ETag guardado de un recurso (`products` | `promotions` | `setting:<key>`). */
   getEtag(key: string): string | null
@@ -70,6 +72,7 @@ export interface CatalogStore {
   upsertProduct(item: ProductLike): void
   /** JSON crudo de cada producto (en el orden de inserción). */
   getProducts(): string[]
+  getDiscounts(): string[]
   getPromotions(): string[]
   /** Busca por código → código de barras → id (mismo orden que `findProductByCode` del POS). */
   findProduct(code: string): string | null

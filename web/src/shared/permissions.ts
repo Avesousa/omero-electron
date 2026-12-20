@@ -42,6 +42,8 @@ export const PERMISSIONS = [
   { code: 'COMPRAS_BULK_UPLOAD', module: 'Compras', scope: 'action', platformOnly: false },
   { code: 'GASTOS_VER', module: 'Gastos', scope: 'screen', platformOnly: false },
   { code: 'GASTOS_CREAR', module: 'Gastos', scope: 'action', platformOnly: false },
+  { code: 'DESCUENTOS_VER', module: 'Descuentos', scope: 'screen', platformOnly: false },
+  { code: 'DESCUENTOS_GESTIONAR', module: 'Descuentos', scope: 'action', platformOnly: false },
   { code: 'PROMOCIONES_VER', module: 'Promociones', scope: 'screen', platformOnly: false },
   { code: 'PROMOCIONES_GESTIONAR', module: 'Promociones', scope: 'action', platformOnly: false },
   { code: 'PROMOCIONES_STATS_VER', module: 'Promociones', scope: 'action', platformOnly: false },

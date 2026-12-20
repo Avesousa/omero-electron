@@ -45,6 +45,7 @@ export function matchCatalogRoute(method: string, pathname: string, search: stri
   if (detail) return UUID_SEGMENT.test(detail[1]) ? { kind: 'customerDetail', id: detail[1].toLowerCase() } : null
 
   if (path === '/api/products') return { kind: 'products' }
+  if (path === '/api/discounts') return { kind: 'discounts' }
   if (path === '/api/promotions') return { kind: 'promotions' }
   if (path === '/api/payment-methods/active') return { kind: 'paymentMethods' }
 

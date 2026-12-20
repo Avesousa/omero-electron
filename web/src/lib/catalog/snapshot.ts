@@ -44,7 +44,8 @@ export function etagKeyOf(route: CatalogRoute): string | null {
     case 'products':
       return 'products'
     case 'promotions':
-      return 'promotions'
+    case 'discounts':
+      return route.kind
     case 'setting':
       return `setting:${route.key}`
     default:
@@ -61,7 +62,7 @@ export function storedValidatorOf(store: CatalogStore, route: CatalogRoute): str
   if (!key) return null
   try {
     const hasSnapshot =
-      route.kind === 'products' || route.kind === 'promotions'
+      route.kind === 'products' || route.kind === 'promotions' || route.kind === 'discounts'
         ? store.getMeta(route.kind) !== null
         : route.kind === 'setting'
           ? store.getSetting(route.key) !== null
@@ -99,6 +100,10 @@ export function applyCatalogPayload(store: CatalogStore, route: CatalogRoute, te
     case 'products':
       if (!Array.isArray(data) || !data.every(isProduct)) return false
       store.replaceProducts(data, new Date(), etag)
+      return true
+    case 'discounts':
+      if (!Array.isArray(data) || !data.every(isPromotion)) return false
+      store.replaceDiscounts(data, new Date(), etag)
       return true
     case 'promotions':
       if (!Array.isArray(data) || !data.every(isPromotion)) return false

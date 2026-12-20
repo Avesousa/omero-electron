@@ -315,5 +315,1416 @@
       "quantity": 20,
       "expectUnitPrice": "1000"
     }
+  ],
+  "fullSetTierCases": [
+    {
+      "name": "2 panchos forman un combo",
+      "normalPrice": "2000",
+      "quantity": 2,
+      "tiers": [
+        {
+          "minQuantity": 2,
+          "price": "1500"
+        }
+      ],
+      "expectSegments": [
+        {
+          "quantity": 2,
+          "unitPrice": "1500",
+          "promoted": true
+        }
+      ],
+      "expectTotal": "3000"
+    },
+    {
+      "name": "3 panchos dejan uno a precio de lista",
+      "normalPrice": "2000",
+      "quantity": 3,
+      "tiers": [
+        {
+          "minQuantity": 2,
+          "price": "1500"
+        }
+      ],
+      "expectSegments": [
+        {
+          "quantity": 2,
+          "unitPrice": "1500",
+          "promoted": true
+        },
+        {
+          "quantity": 1,
+          "unitPrice": "2000",
+          "promoted": false
+        }
+      ],
+      "expectTotal": "5000"
+    },
+    {
+      "name": "4 panchos forman dos combos",
+      "normalPrice": "2000",
+      "quantity": 4,
+      "tiers": [
+        {
+          "minQuantity": 2,
+          "price": "1500"
+        }
+      ],
+      "expectSegments": [
+        {
+          "quantity": 4,
+          "unitPrice": "1500",
+          "promoted": true
+        }
+      ],
+      "expectTotal": "6000"
+    },
+    {
+      "name": "Escalones con 2 unidades",
+      "normalPrice": "1500",
+      "quantity": 2,
+      "tiers": [
+        {
+          "minQuantity": 2,
+          "price": "1200"
+        },
+        {
+          "minQuantity": 6,
+          "price": "1100"
+        }
+      ],
+      "expectSegments": [
+        {
+          "quantity": 2,
+          "unitPrice": "1200",
+          "promoted": true
+        }
+      ],
+      "expectTotal": "2400"
+    },
+    {
+      "name": "Escalones con 3 unidades",
+      "normalPrice": "1500",
+      "quantity": 3,
+      "tiers": [
+        {
+          "minQuantity": 2,
+          "price": "1200"
+        },
+        {
+          "minQuantity": 6,
+          "price": "1100"
+        }
+      ],
+      "expectSegments": [
+        {
+          "quantity": 2,
+          "unitPrice": "1200",
+          "promoted": true
+        },
+        {
+          "quantity": 1,
+          "unitPrice": "1500",
+          "promoted": false
+        }
+      ],
+      "expectTotal": "3900"
+    },
+    {
+      "name": "Escalones con 4 unidades",
+      "normalPrice": "1500",
+      "quantity": 4,
+      "tiers": [
+        {
+          "minQuantity": 2,
+          "price": "1200"
+        },
+        {
+          "minQuantity": 6,
+          "price": "1100"
+        }
+      ],
+      "expectSegments": [
+        {
+          "quantity": 4,
+          "unitPrice": "1200",
+          "promoted": true
+        }
+      ],
+      "expectTotal": "4800"
+    },
+    {
+      "name": "Escalones con 5 unidades",
+      "normalPrice": "1500",
+      "quantity": 5,
+      "tiers": [
+        {
+          "minQuantity": 2,
+          "price": "1200"
+        },
+        {
+          "minQuantity": 6,
+          "price": "1100"
+        }
+      ],
+      "expectSegments": [
+        {
+          "quantity": 4,
+          "unitPrice": "1200",
+          "promoted": true
+        },
+        {
+          "quantity": 1,
+          "unitPrice": "1500",
+          "promoted": false
+        }
+      ],
+      "expectTotal": "6300"
+    },
+    {
+      "name": "Escalones con 6 unidades",
+      "normalPrice": "1500",
+      "quantity": 6,
+      "tiers": [
+        {
+          "minQuantity": 2,
+          "price": "1200"
+        },
+        {
+          "minQuantity": 6,
+          "price": "1100"
+        }
+      ],
+      "expectSegments": [
+        {
+          "quantity": 6,
+          "unitPrice": "1100",
+          "promoted": true
+        }
+      ],
+      "expectTotal": "6600"
+    },
+    {
+      "name": "Escalones con 7 unidades",
+      "normalPrice": "1500",
+      "quantity": 7,
+      "tiers": [
+        {
+          "minQuantity": 2,
+          "price": "1200"
+        },
+        {
+          "minQuantity": 6,
+          "price": "1100"
+        }
+      ],
+      "expectSegments": [
+        {
+          "quantity": 6,
+          "unitPrice": "1100",
+          "promoted": true
+        },
+        {
+          "quantity": 1,
+          "unitPrice": "1500",
+          "promoted": false
+        }
+      ],
+      "expectTotal": "8100"
+    },
+    {
+      "name": "Escalones con 8 unidades",
+      "normalPrice": "1500",
+      "quantity": 8,
+      "tiers": [
+        {
+          "minQuantity": 2,
+          "price": "1200"
+        },
+        {
+          "minQuantity": 6,
+          "price": "1100"
+        }
+      ],
+      "expectSegments": [
+        {
+          "quantity": 6,
+          "unitPrice": "1100",
+          "promoted": true
+        },
+        {
+          "quantity": 2,
+          "unitPrice": "1200",
+          "promoted": true
+        }
+      ],
+      "expectTotal": "9000"
+    }
+  ],
+  "pricingCases": [
+    {
+      "name": "Asociación elige la variante más barata del slot",
+      "input": {
+        "cart": [
+          {
+            "id": "a",
+            "code": "a",
+            "name": "a",
+            "quantity": 1,
+            "price": 10,
+            "total": 10,
+            "categoryId": "fiambreria"
+          },
+          {
+            "id": "b",
+            "code": "b",
+            "name": "b",
+            "quantity": 1,
+            "price": 6,
+            "total": 6,
+            "categoryId": "fiambreria"
+          },
+          {
+            "id": "c",
+            "code": "c",
+            "name": "c",
+            "quantity": 1,
+            "price": 20,
+            "total": 20,
+            "categoryId": "fiambreria"
+          }
+        ],
+        "promotions": [
+          {
+            "id": "assoc",
+            "name": "assoc",
+            "status": "ACTIVE",
+            "applyMode": "FULL_SETS",
+            "type": "ASSOCIATION",
+            "products": [
+              {
+                "productCode": "a",
+                "productName": "a",
+                "promotionalPrice": 4,
+                "minQuantity": 1,
+                "variantGroupTag": "bebidas"
+              },
+              {
+                "productCode": "b",
+                "productName": "b",
+                "promotionalPrice": 5,
+                "minQuantity": 1,
+                "variantGroupTag": "bebidas"
+              },
+              {
+                "productCode": "c",
+                "productName": "c",
+                "promotionalPrice": 8,
+                "minQuantity": 1
+              }
+            ]
+          }
+        ],
+        "discounts": [],
+        "selectedDiscountIds": []
+      },
+      "expect": {
+        "total": 23,
+        "segments": [
+          {
+            "code": "a",
+            "quantity": 1,
+            "price": 10,
+            "total": 10
+          },
+          {
+            "code": "b",
+            "quantity": 1,
+            "price": 5,
+            "total": 5,
+            "promotionId": "assoc"
+          },
+          {
+            "code": "c",
+            "quantity": 1,
+            "price": 8,
+            "total": 8,
+            "promotionId": "assoc"
+          }
+        ],
+        "adjustments": [
+          {
+            "kind": "PROMO",
+            "refId": "assoc",
+            "amountCents": -1300,
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "Volumen asociado elige las dos unidades más baratas",
+      "input": {
+        "cart": [
+          {
+            "id": "a",
+            "code": "a",
+            "name": "a",
+            "quantity": 1,
+            "price": 10,
+            "total": 10,
+            "categoryId": "fiambreria"
+          },
+          {
+            "id": "b",
+            "code": "b",
+            "name": "b",
+            "quantity": 1,
+            "price": 6,
+            "total": 6,
+            "categoryId": "fiambreria"
+          },
+          {
+            "id": "c",
+            "code": "c",
+            "name": "c",
+            "quantity": 1,
+            "price": 20,
+            "total": 20,
+            "categoryId": "fiambreria"
+          }
+        ],
+        "promotions": [
+          {
+            "id": "mix",
+            "name": "mix",
+            "status": "ACTIVE",
+            "applyMode": "FULL_SETS",
+            "type": "VOLUME_ASSOCIATION",
+            "products": [
+              {
+                "productCode": "a",
+                "productName": "a",
+                "promotionalPrice": 4,
+                "minQuantity": 1
+              },
+              {
+                "productCode": "b",
+                "productName": "b",
+                "promotionalPrice": 5,
+                "minQuantity": 1
+              },
+              {
+                "productCode": "c",
+                "productName": "c",
+                "promotionalPrice": 8,
+                "minQuantity": 1
+              }
+            ],
+            "minTotalQuantity": 2
+          }
+        ],
+        "discounts": [],
+        "selectedDiscountIds": []
+      },
+      "expect": {
+        "total": 29,
+        "segments": [
+          {
+            "code": "a",
+            "quantity": 1,
+            "price": 4,
+            "total": 4,
+            "promotionId": "mix"
+          },
+          {
+            "code": "b",
+            "quantity": 1,
+            "price": 5,
+            "total": 5,
+            "promotionId": "mix"
+          },
+          {
+            "code": "c",
+            "quantity": 1,
+            "price": 20,
+            "total": 20
+          }
+        ],
+        "adjustments": [
+          {
+            "kind": "PROMO",
+            "refId": "mix",
+            "amountCents": -700,
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "Exclusión conserva la promo quitada con la misma cantidad",
+      "input": {
+        "cart": [
+          {
+            "id": "a",
+            "code": "a",
+            "name": "a",
+            "quantity": 4,
+            "price": 20,
+            "total": 80,
+            "categoryId": "fiambreria"
+          }
+        ],
+        "promotions": [
+          {
+            "id": "combo",
+            "name": "combo",
+            "status": "ACTIVE",
+            "applyMode": "FULL_SETS",
+            "type": "VOLUME",
+            "products": [
+              {
+                "productCode": "a",
+                "productName": "a",
+                "promotionalPrice": 15,
+                "minQuantity": 2
+              }
+            ]
+          }
+        ],
+        "discounts": [],
+        "selectedDiscountIds": [],
+        "removedPromoQuantities": {
+          "combo": {
+            "a": 4
+          }
+        }
+      },
+      "expect": {
+        "total": 80,
+        "segments": [
+          {
+            "code": "a",
+            "quantity": 4,
+            "price": 20,
+            "total": 80
+          }
+        ],
+        "adjustments": []
+      }
+    },
+    {
+      "name": "Cambiar la cantidad de un producto alcanzado restaura la promo",
+      "input": {
+        "cart": [
+          {
+            "id": "a",
+            "code": "a",
+            "name": "a",
+            "quantity": 3,
+            "price": 20,
+            "total": 60,
+            "categoryId": "fiambreria"
+          }
+        ],
+        "promotions": [
+          {
+            "id": "combo",
+            "name": "combo",
+            "status": "ACTIVE",
+            "applyMode": "FULL_SETS",
+            "type": "VOLUME",
+            "products": [
+              {
+                "productCode": "a",
+                "productName": "a",
+                "promotionalPrice": 15,
+                "minQuantity": 2
+              }
+            ]
+          }
+        ],
+        "discounts": [],
+        "selectedDiscountIds": [],
+        "removedPromoQuantities": {
+          "combo": {
+            "a": 4
+          }
+        }
+      },
+      "expect": {
+        "total": 50,
+        "segments": [
+          {
+            "code": "a",
+            "quantity": 2,
+            "price": 15,
+            "total": 30,
+            "promotionId": "combo"
+          },
+          {
+            "code": "a",
+            "quantity": 1,
+            "price": 20,
+            "total": 20
+          }
+        ],
+        "adjustments": [
+          {
+            "kind": "PROMO",
+            "refId": "combo",
+            "amountCents": -1000,
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "Un descuento de negocio alcanza también las subcategorías resueltas",
+      "input": {
+        "cart": [
+          {
+            "id": "a",
+            "code": "a",
+            "name": "a",
+            "quantity": 1,
+            "price": 100,
+            "total": 100,
+            "categoryId": "quesos"
+          },
+          {
+            "id": "b",
+            "code": "b",
+            "name": "b",
+            "quantity": 1,
+            "price": 100,
+            "total": 100,
+            "categoryId": "quesos-duros"
+          },
+          {
+            "id": "c",
+            "code": "c",
+            "name": "c",
+            "quantity": 1,
+            "price": 20,
+            "total": 20,
+            "categoryId": "panificados"
+          }
+        ],
+        "promotions": [],
+        "discounts": [
+          {
+            "id": "d10",
+            "name": "d10",
+            "percent": 10,
+            "status": "ACTIVE",
+            "sortOrder": 0,
+            "effectiveCategoryIds": [
+              "quesos",
+              "quesos-duros"
+            ],
+            "businessIds": [
+              "fiambreria"
+            ],
+            "categoryIds": [
+              "quesos"
+            ],
+            "combinableWithDiscounts": true,
+            "combinableWithPromotions": false,
+            "appliesToCredit": true
+          }
+        ],
+        "selectedDiscountIds": [
+          "d10"
+        ]
+      },
+      "expect": {
+        "total": 200,
+        "segments": [
+          {
+            "code": "a",
+            "quantity": 1,
+            "price": 90,
+            "total": 90,
+            "discounts": [
+              {
+                "discountId": "d10",
+                "discountName": "d10",
+                "percent": 10,
+                "amount": 10
+              }
+            ]
+          },
+          {
+            "code": "b",
+            "quantity": 1,
+            "price": 90,
+            "total": 90,
+            "discounts": [
+              {
+                "discountId": "d10",
+                "discountName": "d10",
+                "percent": 10,
+                "amount": 10
+              }
+            ]
+          },
+          {
+            "code": "c",
+            "quantity": 1,
+            "price": 20,
+            "total": 20
+          }
+        ],
+        "adjustments": [
+          {
+            "kind": "DISCOUNT",
+            "refId": "d10",
+            "amountCents": -2000
+          }
+        ]
+      }
+    },
+    {
+      "name": "Descuentos combinables se encadenan al 14,5 %",
+      "input": {
+        "cart": [
+          {
+            "id": "a",
+            "code": "a",
+            "name": "a",
+            "quantity": 1,
+            "price": 100,
+            "total": 100,
+            "categoryId": "fiambreria"
+          }
+        ],
+        "promotions": [],
+        "discounts": [
+          {
+            "id": "d10",
+            "name": "d10",
+            "percent": 10,
+            "status": "ACTIVE",
+            "sortOrder": 0,
+            "effectiveCategoryIds": [
+              "fiambreria"
+            ],
+            "businessIds": [],
+            "categoryIds": [
+              "fiambreria"
+            ],
+            "combinableWithDiscounts": true,
+            "combinableWithPromotions": false,
+            "appliesToCredit": true
+          },
+          {
+            "id": "d5",
+            "name": "d5",
+            "percent": 5,
+            "status": "ACTIVE",
+            "sortOrder": 0,
+            "effectiveCategoryIds": [
+              "fiambreria"
+            ],
+            "businessIds": [],
+            "categoryIds": [
+              "fiambreria"
+            ],
+            "combinableWithDiscounts": true,
+            "combinableWithPromotions": false,
+            "appliesToCredit": true
+          }
+        ],
+        "selectedDiscountIds": [
+          "d10",
+          "d5"
+        ]
+      },
+      "expect": {
+        "total": 85.5,
+        "segments": [
+          {
+            "code": "a",
+            "quantity": 1,
+            "price": 85.5,
+            "total": 85.5,
+            "discounts": [
+              {
+                "discountId": "d10",
+                "discountName": "d10",
+                "percent": 10,
+                "amount": 10
+              },
+              {
+                "discountId": "d5",
+                "discountName": "d5",
+                "percent": 5,
+                "amount": 4.5
+              }
+            ]
+          }
+        ],
+        "adjustments": [
+          {
+            "kind": "DISCOUNT",
+            "refId": "d10",
+            "amountCents": -1000
+          },
+          {
+            "kind": "DISCOUNT",
+            "refId": "d5",
+            "amountCents": -450
+          }
+        ]
+      }
+    },
+    {
+      "name": "Un descuento previo no combinable bloquea el siguiente",
+      "input": {
+        "cart": [
+          {
+            "id": "a",
+            "code": "a",
+            "name": "a",
+            "quantity": 1,
+            "price": 100,
+            "total": 100,
+            "categoryId": "fiambreria"
+          }
+        ],
+        "promotions": [],
+        "discounts": [
+          {
+            "id": "d10",
+            "name": "d10",
+            "percent": 10,
+            "status": "ACTIVE",
+            "sortOrder": 0,
+            "effectiveCategoryIds": [
+              "fiambreria"
+            ],
+            "businessIds": [],
+            "categoryIds": [
+              "fiambreria"
+            ],
+            "combinableWithDiscounts": false,
+            "combinableWithPromotions": false,
+            "appliesToCredit": true
+          },
+          {
+            "id": "d5",
+            "name": "d5",
+            "percent": 5,
+            "status": "ACTIVE",
+            "sortOrder": 0,
+            "effectiveCategoryIds": [
+              "fiambreria"
+            ],
+            "businessIds": [],
+            "categoryIds": [
+              "fiambreria"
+            ],
+            "combinableWithDiscounts": true,
+            "combinableWithPromotions": false,
+            "appliesToCredit": true
+          }
+        ],
+        "selectedDiscountIds": [
+          "d10",
+          "d5"
+        ]
+      },
+      "expect": {
+        "total": 90,
+        "segments": [
+          {
+            "code": "a",
+            "quantity": 1,
+            "price": 90,
+            "total": 90,
+            "discounts": [
+              {
+                "discountId": "d10",
+                "discountName": "d10",
+                "percent": 10,
+                "amount": 10
+              }
+            ]
+          }
+        ],
+        "adjustments": [
+          {
+            "kind": "DISCOUNT",
+            "refId": "d10",
+            "amountCents": -1000
+          },
+          {
+            "kind": "DISCOUNT",
+            "refId": "d5",
+            "amountCents": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "Un descuento no combinable con promos se aplica solo a la unidad suelta",
+      "input": {
+        "cart": [
+          {
+            "id": "a",
+            "code": "a",
+            "name": "a",
+            "quantity": 3,
+            "price": 20,
+            "total": 60,
+            "categoryId": "fiambreria"
+          }
+        ],
+        "promotions": [
+          {
+            "id": "combo",
+            "name": "combo",
+            "status": "ACTIVE",
+            "applyMode": "FULL_SETS",
+            "type": "VOLUME",
+            "products": [
+              {
+                "productCode": "a",
+                "productName": "a",
+                "promotionalPrice": 15,
+                "minQuantity": 2
+              }
+            ]
+          }
+        ],
+        "discounts": [
+          {
+            "id": "d10",
+            "name": "d10",
+            "percent": 10,
+            "status": "ACTIVE",
+            "sortOrder": 0,
+            "effectiveCategoryIds": [
+              "fiambreria"
+            ],
+            "businessIds": [],
+            "categoryIds": [
+              "fiambreria"
+            ],
+            "combinableWithDiscounts": true,
+            "combinableWithPromotions": false,
+            "appliesToCredit": true
+          }
+        ],
+        "selectedDiscountIds": [
+          "d10"
+        ]
+      },
+      "expect": {
+        "total": 48,
+        "segments": [
+          {
+            "code": "a",
+            "quantity": 2,
+            "price": 15,
+            "total": 30,
+            "promotionId": "combo"
+          },
+          {
+            "code": "a",
+            "quantity": 1,
+            "price": 18,
+            "total": 18,
+            "discounts": [
+              {
+                "discountId": "d10",
+                "discountName": "d10",
+                "percent": 10,
+                "amount": 2
+              }
+            ]
+          }
+        ],
+        "adjustments": [
+          {
+            "kind": "PROMO",
+            "refId": "combo",
+            "amountCents": -1000,
+            "count": 1
+          },
+          {
+            "kind": "DISCOUNT",
+            "refId": "d10",
+            "amountCents": -200
+          }
+        ]
+      }
+    },
+    {
+      "name": "La combinación con promo conserva el precio promocional previo",
+      "input": {
+        "cart": [
+          {
+            "id": "a",
+            "code": "a",
+            "name": "a",
+            "quantity": 2,
+            "price": 20,
+            "total": 40,
+            "categoryId": "fiambreria"
+          }
+        ],
+        "promotions": [
+          {
+            "id": "combo",
+            "name": "combo",
+            "status": "ACTIVE",
+            "applyMode": "FULL_SETS",
+            "type": "VOLUME",
+            "products": [
+              {
+                "productCode": "a",
+                "productName": "a",
+                "promotionalPrice": 15,
+                "minQuantity": 2
+              }
+            ]
+          }
+        ],
+        "discounts": [
+          {
+            "id": "d10",
+            "name": "d10",
+            "percent": 10,
+            "status": "ACTIVE",
+            "sortOrder": 0,
+            "effectiveCategoryIds": [
+              "fiambreria"
+            ],
+            "businessIds": [],
+            "categoryIds": [
+              "fiambreria"
+            ],
+            "combinableWithDiscounts": true,
+            "combinableWithPromotions": true,
+            "appliesToCredit": true
+          }
+        ],
+        "selectedDiscountIds": [
+          "d10"
+        ]
+      },
+      "expect": {
+        "total": 27,
+        "segments": [
+          {
+            "code": "a",
+            "quantity": 2,
+            "price": 13.5,
+            "total": 27,
+            "promotionId": "combo",
+            "promotionUnitPrice": 15,
+            "discounts": [
+              {
+                "discountId": "d10",
+                "discountName": "d10",
+                "percent": 10,
+                "amount": 3
+              }
+            ]
+          }
+        ],
+        "adjustments": [
+          {
+            "kind": "PROMO",
+            "refId": "combo",
+            "amountCents": -1000,
+            "count": 1
+          },
+          {
+            "kind": "DISCOUNT",
+            "refId": "d10",
+            "amountCents": -300
+          }
+        ]
+      }
+    },
+    {
+      "name": "Redondeo half-up por unidad en un tramo de tres piezas",
+      "input": {
+        "cart": [
+          {
+            "id": "a",
+            "code": "a",
+            "name": "a",
+            "quantity": 3,
+            "price": 0.05,
+            "total": 0.15,
+            "categoryId": "fiambreria"
+          }
+        ],
+        "promotions": [],
+        "discounts": [
+          {
+            "id": "d10",
+            "name": "d10",
+            "percent": 10,
+            "status": "ACTIVE",
+            "sortOrder": 0,
+            "effectiveCategoryIds": [
+              "fiambreria"
+            ],
+            "businessIds": [],
+            "categoryIds": [
+              "fiambreria"
+            ],
+            "combinableWithDiscounts": true,
+            "combinableWithPromotions": false,
+            "appliesToCredit": true
+          }
+        ],
+        "selectedDiscountIds": [
+          "d10"
+        ]
+      },
+      "expect": {
+        "total": 0.15,
+        "segments": [
+          {
+            "code": "a",
+            "quantity": 3,
+            "price": 0.05,
+            "total": 0.15,
+            "discounts": [
+              {
+                "discountId": "d10",
+                "discountName": "d10",
+                "percent": 10,
+                "amount": 0
+              }
+            ]
+          }
+        ],
+        "adjustments": [
+          {
+            "kind": "DISCOUNT",
+            "refId": "d10",
+            "amountCents": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "Descuento por peso calcula sobre el total de la pesada",
+      "input": {
+        "cart": [
+          {
+            "id": "a",
+            "code": "a",
+            "name": "a",
+            "quantity": 0.35,
+            "price": 100,
+            "total": 35,
+            "categoryId": "fiambreria",
+            "saleUnit": "KG"
+          }
+        ],
+        "promotions": [],
+        "discounts": [
+          {
+            "id": "d10",
+            "name": "d10",
+            "percent": 10,
+            "status": "ACTIVE",
+            "sortOrder": 0,
+            "effectiveCategoryIds": [
+              "fiambreria"
+            ],
+            "businessIds": [],
+            "categoryIds": [
+              "fiambreria"
+            ],
+            "combinableWithDiscounts": true,
+            "combinableWithPromotions": false,
+            "appliesToCredit": true
+          }
+        ],
+        "selectedDiscountIds": [
+          "d10"
+        ]
+      },
+      "expect": {
+        "total": 31.5,
+        "segments": [
+          {
+            "code": "a",
+            "quantity": 0.35,
+            "price": 90,
+            "total": 31.5,
+            "discounts": [
+              {
+                "discountId": "d10",
+                "discountName": "d10",
+                "percent": 10,
+                "amount": 3.5
+              }
+            ]
+          }
+        ],
+        "adjustments": [
+          {
+            "kind": "DISCOUNT",
+            "refId": "d10",
+            "amountCents": -350
+          }
+        ]
+      }
+    },
+    {
+      "name": "Pesada de importe fijo preserva el total original de la etiqueta",
+      "input": {
+        "cart": [
+          {
+            "id": "a",
+            "code": "a",
+            "name": "a",
+            "quantity": 0.25,
+            "price": 100,
+            "total": 33,
+            "categoryId": "fiambreria",
+            "saleUnit": "KG",
+            "fixedTotal": true
+          }
+        ],
+        "promotions": [],
+        "discounts": [
+          {
+            "id": "d10",
+            "name": "d10",
+            "percent": 10,
+            "status": "ACTIVE",
+            "sortOrder": 0,
+            "effectiveCategoryIds": [
+              "fiambreria"
+            ],
+            "businessIds": [],
+            "categoryIds": [
+              "fiambreria"
+            ],
+            "combinableWithDiscounts": true,
+            "combinableWithPromotions": false,
+            "appliesToCredit": true
+          }
+        ],
+        "selectedDiscountIds": [
+          "d10"
+        ]
+      },
+      "expect": {
+        "total": 29.7,
+        "segments": [
+          {
+            "code": "a",
+            "quantity": 0.25,
+            "price": 118.8,
+            "total": 29.7,
+            "preDiscountTotal": 33,
+            "discounts": [
+              {
+                "discountId": "d10",
+                "discountName": "d10",
+                "percent": 10,
+                "amount": 3.3
+              }
+            ]
+          }
+        ],
+        "adjustments": [
+          {
+            "kind": "DISCOUNT",
+            "refId": "d10",
+            "amountCents": -330
+          }
+        ]
+      }
+    },
+    {
+      "name": "Precio libre queda fuera aunque la categoría coincida",
+      "input": {
+        "cart": [
+          {
+            "id": "000-1",
+            "code": "000-1",
+            "name": "000-1",
+            "quantity": 1,
+            "price": 100,
+            "total": 100,
+            "categoryId": "fiambreria"
+          }
+        ],
+        "promotions": [],
+        "discounts": [
+          {
+            "id": "d10",
+            "name": "d10",
+            "percent": 10,
+            "status": "ACTIVE",
+            "sortOrder": 0,
+            "effectiveCategoryIds": [
+              "fiambreria"
+            ],
+            "businessIds": [],
+            "categoryIds": [
+              "fiambreria"
+            ],
+            "combinableWithDiscounts": true,
+            "combinableWithPromotions": false,
+            "appliesToCredit": true
+          }
+        ],
+        "selectedDiscountIds": [
+          "d10"
+        ]
+      },
+      "expect": {
+        "total": 100,
+        "segments": [
+          {
+            "code": "000-1",
+            "quantity": 1,
+            "price": 100,
+            "total": 100
+          }
+        ],
+        "adjustments": [
+          {
+            "kind": "DISCOUNT",
+            "refId": "d10",
+            "amountCents": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "Crédito quita el descuento incompatible de la venta",
+      "input": {
+        "cart": [
+          {
+            "id": "a",
+            "code": "a",
+            "name": "a",
+            "quantity": 1,
+            "price": 100,
+            "total": 100,
+            "categoryId": "fiambreria"
+          }
+        ],
+        "promotions": [],
+        "discounts": [
+          {
+            "id": "d10",
+            "name": "d10",
+            "percent": 10,
+            "status": "ACTIVE",
+            "sortOrder": 0,
+            "effectiveCategoryIds": [
+              "fiambreria"
+            ],
+            "businessIds": [],
+            "categoryIds": [
+              "fiambreria"
+            ],
+            "combinableWithDiscounts": true,
+            "combinableWithPromotions": false,
+            "appliesToCredit": false
+          }
+        ],
+        "selectedDiscountIds": [
+          "d10"
+        ],
+        "isCreditSale": true
+      },
+      "expect": {
+        "total": 100,
+        "segments": [
+          {
+            "code": "a",
+            "quantity": 1,
+            "price": 100,
+            "total": 100
+          }
+        ],
+        "adjustments": [],
+        "droppedDiscountIds": [
+          "d10"
+        ]
+      }
+    },
+    {
+      "name": "Descuento del cien por ciento conserva la cantidad a descontar del stock",
+      "input": {
+        "cart": [
+          {
+            "id": "a",
+            "code": "a",
+            "name": "a",
+            "quantity": 2,
+            "price": 100,
+            "total": 200,
+            "categoryId": "fiambreria"
+          }
+        ],
+        "promotions": [],
+        "discounts": [
+          {
+            "id": "gratis",
+            "name": "gratis",
+            "percent": 100,
+            "status": "ACTIVE",
+            "sortOrder": 0,
+            "effectiveCategoryIds": [
+              "fiambreria"
+            ],
+            "businessIds": [],
+            "categoryIds": [
+              "fiambreria"
+            ],
+            "combinableWithDiscounts": true,
+            "combinableWithPromotions": false,
+            "appliesToCredit": true
+          }
+        ],
+        "selectedDiscountIds": [
+          "gratis"
+        ]
+      },
+      "expect": {
+        "total": 0,
+        "segments": [
+          {
+            "code": "a",
+            "quantity": 2,
+            "price": 0,
+            "total": 0,
+            "discounts": [
+              {
+                "discountId": "gratis",
+                "discountName": "gratis",
+                "percent": 100,
+                "amount": 200
+              }
+            ]
+          }
+        ],
+        "adjustments": [
+          {
+            "kind": "DISCOUNT",
+            "refId": "gratis",
+            "amountCents": -20000
+          }
+        ]
+      }
+    }
   ]
 }

@@ -28,6 +28,7 @@ export const transformProduct = (p: any): Product => {
     stock: p.stock,
     costPrice: p.costPrice,
     category: p.category,
+    categoryId: p.categoryId ?? p.category?.id,
     saleFormat,
     unitWeightKg: p.unitWeightKg ?? null,
     // Precio de una unidad de un producto por unidad y peso: lo resuelve el backend (`effectiveUnitPrice`); si la

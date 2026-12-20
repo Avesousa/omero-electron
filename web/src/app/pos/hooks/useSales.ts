@@ -12,6 +12,7 @@
  */
 
 import { useState } from 'react'
+import type { Segment } from '@/lib/pricing'
 import type { CartItem } from '../types'
 import { apiFetch } from '@/lib/apiClient'
 import { creditError } from '@/lib/creditErrors'
@@ -35,6 +36,10 @@ export interface SalePayloadItem {
    * escritorio para mostrar el stock con las ventas todavía sin sincronizar; el backend lo recalcula por su cuenta.
    */
   stockQuantity: number
+  listPrice?: number
+  discounts?: Segment['discounts']
+  promotionUnitPrice?: number
+  preDiscountTotal?: number
 }
 
 /**
@@ -57,8 +62,9 @@ export type SaleResult =
  * Cada ítem lleva `productName` (snapshot: la venta sigue siendo legible aunque el producto se elimine después).
  */
 export function buildSalePayload(items: CartItem[], payments: PaymentLine[], change: number, customerId?: string): SalePayload {
-  const freePriceItems = items.filter(i => i.code.startsWith('000'))
-  const regularItems = items.filter(i => !i.code.startsWith('000'))
+  const isFreePrice = (i: CartItem) => i.code === '000' || i.code.startsWith('000-')
+  const freePriceItems = items.filter(isFreePrice)
+  const regularItems = items.filter(i => !isFreePrice(i))
 
   const aggregated = [...regularItems]
   if (freePriceItems.length > 0) {
@@ -83,10 +89,20 @@ export function buildSalePayload(items: CartItem[], payments: PaymentLine[], cha
       promotionName: item.promotionName || null,
       saleUnit: isWeightLine(item) ? 'KG' : 'UNIT',
       stockQuantity: lineStockQuantity(item),
+      ...('listPrice' in item && !isFreePrice(item) ? snapshotFields(item as Segment) : {}),
     })),
     ...buildSalePayments(payments),
     change,
     ...(customerId && payments.some(p => p.kind === 'CREDIT') ? { customerId } : {}),
+  }
+}
+
+function snapshotFields(item: Segment) {
+  return {
+    listPrice: item.listPrice,
+    discounts: item.discounts,
+    ...(item.promotionUnitPrice != null ? { promotionUnitPrice: item.promotionUnitPrice } : {}),
+    ...(item.preDiscountTotal != null ? { preDiscountTotal: item.preDiscountTotal } : {}),
   }
 }
 

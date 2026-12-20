@@ -1,0 +1,547 @@
+{
+  "project": "omero-electron",
+  "feature": "pos-promos-descuentos",
+  "ticket_id": null,
+  "raw_input": "Promos por múltiplos completos (opcional por promo), ítem de promo eliminable, descuentos % por N negocios / N categorías con tecla / (productos pasa a P), y fix del buscador de productos que conserva el texto al cerrar.",
+  "type": "feature",
+  "branch": "feature/pos-promos-descuentos",
+  "main_branch": "develop",
+  "affected_repos": [
+    "omero-electron",
+    "omero-backend",
+    "omero"
+  ],
+  "tests_required": true,
+  "language": "es",
+  "create_claude_md": false,
+  "status": "plan-done",
+  "created_at": "2026-11-28T18:28:00Z",
+  "updated_at": "2026-11-28T20:00:00Z",
+  "git": true,
+  "git_note": "Base: origin/develop actualizado (incluye promociones-v2). Worktree por app al empezar el build. Número de migración (V52) a confirmar contra caja-apertura-cierre.",
+  "steps": {
+    "functional_spec": "done",
+    "technical_spec": "done",
+    "plan": "done",
+    "build": "pending",
+    "finish": "pending"
+  },
+  "open_questions": [],
+  "tests": "unit + integration",
+  "tasks": [
+    {
+      "id": "T001",
+      "phase": 0,
+      "repo": "todas",
+      "description": "Preparar worktrees y ramas",
+      "detail": "En las 3 apps: `git fetch origin`, worktree `wt/ppd-be`, `wt/ppd-el`, `wt/ppd-om` con rama `feature/pos-promos-descuentos` desde `origin/develop`. Copiar `AiBuild/feature/pos-promos-descuentos/WIP` al worktree de electron. Verificar que develop ya trae promociones-v2 (V49–V51, `lib/promotions/tiers.ts`).",
+      "done_when": "Los 3 worktrees existen en la rama nueva, `mvn -q verify` (backend), `npm --prefix web run check` (POS) y `npm run check` (admin) pasan en verde antes de tocar código.",
+      "depends_on": [],
+      "can_parallelize_with": [],
+      "files_affected": [
+        "omeroShop/wt/*"
+      ],
+      "complexity": "S",
+      "status": "pending"
+    },
+    {
+      "id": "T002",
+      "phase": 0,
+      "repo": "omero-backend",
+      "description": "Migración V52 (número a confirmar)",
+      "detail": "Confirmar el próximo número libre contra develop y `feature/caja-apertura-cierre`. Crear `V52__discounts_and_promo_apply_mode.sql` según la spec técnica: `promotions.apply_mode`, `discounts`, `discount_businesses`, `discount_categories`, `sale_items.list_price`, `sale_item_discounts` e índices. Tipos de id/FK copiados de `promotions` y `sale_items`.",
+      "done_when": "Flyway migra limpio sobre una base con datos de develop (test de integración de arranque) y las promos existentes quedan con `apply_mode = 'ALL_UNITS'`.",
+      "depends_on": [
+        "T001"
+      ],
+      "can_parallelize_with": [],
+      "files_affected": [
+        "src/main/resources/db/migration/V52__discounts_and_promo_apply_mode.sql"
+      ],
+      "complexity": "S",
+      "status": "pending"
+    },
+    {
+      "id": "T003",
+      "phase": 0,
+      "repo": "todas",
+      "description": "Extender el fixture compartido `promo-cases.json`",
+      "detail": "Agregar casos: FULL_SETS VOLUME (2/3/4 panchos), escalones 2…8 (tabla de la spec), ASSOCIATION y VOLUME_ASSOCIATION con precios mezclados (más baratas primero), exclusión + re-evaluación por huella, descuentos (alcance por negocio/categoría/subcategoría, combinables/no, 10+5=14,5 %, KG, `fixedTotal`, precio libre, crédito). Formato: entrada (carrito, promos, descuentos, selección) → filas, segmentos y total esperados. Copiar idéntico a los 3 repos y agregar un test que compare el hash entre copias (en cada repo contra un `promo-cases.sha256` versionado).",
+      "done_when": "El JSON valida contra su schema en los 3 repos y el test de hash pasa en los 3.",
+      "depends_on": [
+        "T001"
+      ],
+      "can_parallelize_with": [
+        "T002"
+      ],
+      "files_affected": [
+        "web/src/lib/__fixtures__/promo-cases.json (electron)",
+        "src/lib/__fixtures__/promo-cases.json (omero)",
+        "src/test/resources/promo-cases.json (backend)"
+      ],
+      "complexity": "M",
+      "status": "pending"
+    },
+    {
+      "id": "T004",
+      "phase": 1,
+      "repo": "omero-backend",
+      "description": "Entidades y repositorios",
+      "detail": "`PromotionApplyMode` + `Promotion.applyMode`; `Discount` (@TenantId, ManyToMany a Business y Category), `SaleItemDiscount`, `SaleItem.listPrice` + `discounts` (cascade, orden por position); `DiscountRepository` con `findAllByTenantOrderBySortOrder` y fetch join de negocios/categorías (sin N+1); `ReviewReasons.DISCOUNT_MISMATCH`.",
+      "done_when": "El contexto JPA levanta en el test de integración base y un round-trip guarda y lee un `Discount` con 2 negocios y 2 categorías en una sola query (verificado con el contador de statements de Hibernate).",
+      "depends_on": [
+        "T002"
+      ],
+      "can_parallelize_with": [],
+      "files_affected": [
+        "model/Discount.java",
+        "model/SaleItemDiscount.java",
+        "model/PromotionApplyMode.java",
+        "model/Promotion.java",
+        "model/SaleItem.java",
+        "model/ReviewReasons.java",
+        "repository/DiscountRepository.java"
+      ],
+      "complexity": "M",
+      "status": "pending"
+    },
+    {
+      "id": "T005",
+      "phase": 1,
+      "repo": "omero-backend",
+      "description": "DTOs y contratos",
+      "detail": "`DiscountRequestDto` (Bean Validation: nombre ≤120, 0<percent≤100 con 2 decimales, alcance no vacío), `DiscountResponseDto` (con `effectiveCategoryIds`), `DiscountStatusDto`, `DiscountOrderDto`; `applyMode` en `PromotionRequestDto`/`PromotionResponseDto` (opcional, default ALL_UNITS); `SaleItemRequestDto` + `listPrice` y `discounts: List<SaleItemDiscountDto>` (opcionales). Lo mismo en el DTO de la venta offline.",
+      "done_when": "Tests de serialización: un payload viejo (sin campos nuevos) deserializa igual que hoy y uno nuevo mapea todos los campos.",
+      "depends_on": [
+        "T004"
+      ],
+      "can_parallelize_with": [],
+      "files_affected": [
+        "dto/Discount*.java",
+        "dto/SaleItemRequestDto.java",
+        "dto/SaleItemDiscountDto.java",
+        "dto/Promotion*Dto.java"
+      ],
+      "complexity": "S",
+      "status": "pending"
+    },
+    {
+      "id": "T006",
+      "phase": 1,
+      "repo": "omero-electron",
+      "description": "Tipos del motor de precios y dinero en centavos",
+      "detail": "Crear `web/src/lib/pricing/types.ts` (PricingInput, Bucket, Allocation, Segment, AdjustmentRow, PricedCart, DiscountLike, PromotionLike con applyMode) y `money.ts` (toCents/fromCents/roundCents, sin floats acumulados). Tipos de `Discount` en `app/pos/types`.",
+      "done_when": "`npm --prefix web run typecheck` pasa; `money.test.ts` cubre redondeo half-up y negativos al 100 %.",
+      "depends_on": [
+        "T001"
+      ],
+      "can_parallelize_with": [
+        "T004",
+        "T005"
+      ],
+      "files_affected": [
+        "web/src/lib/pricing/types.ts",
+        "web/src/lib/pricing/money.ts"
+      ],
+      "complexity": "S",
+      "status": "pending"
+    },
+    {
+      "id": "T007",
+      "phase": 2,
+      "repo": "omero-backend",
+      "description": "DiscountService + resolución de alcance",
+      "detail": "CRUD, cambio de estado, reordenamiento (`sort_order`) y `effectiveCategoryIds` = categorías de los negocios + elegidas + descendientes (recorrido del árbol cargado una vez por request). Validar que los ids de negocio/categoría pertenezcan al tenant → 400 `DISCOUNT_SCOPE_INVALID`. Publicar el evento que invalida el ETag de descuentos; suscribirse también a cambios de categorías y negocios.",
+      "done_when": "Tests unitarios de `effectiveCategoryIds` (negocio, subcategorías de 3 niveles, categoría en dos fuentes sin duplicar) al 100 % de ramas.",
+      "depends_on": [
+        "T005"
+      ],
+      "can_parallelize_with": [
+        "T008"
+      ],
+      "files_affected": [
+        "service/DiscountService.java"
+      ],
+      "complexity": "M",
+      "status": "pending"
+    },
+    {
+      "id": "T008",
+      "phase": 2,
+      "repo": "omero-backend",
+      "description": "SaleService: tramos, listPrice y SaleDiscountValidator",
+      "detail": "Persistir `listPrice` y `sale_item_discounts` (online y offline). `SaleDiscountValidator` puro: existencia (o snapshot si fue borrado), % coincide, categoría en alcance, `|total − esperado| ≤ 0,01 × n`. Carga de descuentos referenciados en una sola query (`findAllById`). Si falla: guardar y sumar `DISCOUNT_MISMATCH`. Nunca rechazar.",
+      "done_when": "Tests unitarios del validador al 100 % de ramas; una venta vieja (sin campos nuevos) se guarda idéntica a hoy.",
+      "depends_on": [
+        "T005"
+      ],
+      "can_parallelize_with": [
+        "T007",
+        "T009"
+      ],
+      "files_affected": [
+        "service/SaleService.java",
+        "service/SaleDiscountValidator.java"
+      ],
+      "complexity": "L",
+      "status": "pending"
+    },
+    {
+      "id": "T009",
+      "phase": 2,
+      "repo": "omero-backend",
+      "description": "CreditMath con listPrice y ajustes vigentes",
+      "detail": "`adjustmentsStillValid(item)`: promo ACTIVE (vigencia horaria no cuenta) y cada descuento existe, ACTIVE y `appliesToCredit`. `base` según las 3 ramas de la spec técnica (listPrice válido / inválido / null = fórmula actual). Cargar estados sin N+1 al listar deudas de un cliente.",
+      "done_when": "Tests de CreditMath: promo activa (deuda con promo), promo pausada (lista vigente), descuento borrado, suba de precio, venta vieja sin listPrice sin cambios.",
+      "depends_on": [
+        "T004"
+      ],
+      "can_parallelize_with": [
+        "T007",
+        "T008"
+      ],
+      "files_affected": [
+        "service/CreditMath.java",
+        "service/CreditService.java"
+      ],
+      "complexity": "M",
+      "status": "pending"
+    },
+    {
+      "id": "T010",
+      "phase": 2,
+      "repo": "omero-electron",
+      "description": "Motor: expand + promos (estrategias y modos)",
+      "detail": "`expand.ts` (KG fuera de promos), `promotions/volume.ts` (ALL_UNITS con `pickTier`; FULL_SETS greedy escalón mayor→menor), `association.ts` (slots por variantGroupTag; FULL_SETS = min de combos por slot, más baratas primero dentro del slot), `volumeAssociation.ts` (FULL_SETS: unidades más baratas primero, desempate por orden de carga). Reusar `isPromotionActiveNow`. Una unidad, una promo; gana la primera.",
+      "done_when": "Todos los casos de promos de `promo-cases.json` pasan; ALL_UNITS reproduce exactamente el resultado del `applyPromotions` actual (test de regresión contra los casos viejos).",
+      "depends_on": [
+        "T003",
+        "T006"
+      ],
+      "can_parallelize_with": [],
+      "files_affected": [
+        "web/src/lib/pricing/expand.ts",
+        "web/src/lib/pricing/promotions/*"
+      ],
+      "complexity": "L",
+      "status": "pending"
+    },
+    {
+      "id": "T011",
+      "phase": 2,
+      "repo": "omero-electron",
+      "description": "Motor: exclusiones, descuentos, segmentos, filas y `price()`",
+      "detail": "`exclusions.ts` (huella por código), `discounts.ts` (alcance por `effectiveCategoryIds`, combinabilidad, encadenado, KG/`fixedTotal` sobre el total, precio libre fuera, crédito filtra `!appliesToCredit` y devuelve `droppedDiscounts`), `segments.ts` (agrupar allocations iguales), `rows.ts` (importes derivados de los segmentos), `index.ts` → `price(input)`.",
+      "done_when": "Todos los casos de `promo-cases.json` pasan; propiedad: Σ segment.total == total para 1000 carritos aleatorios (generador propio con semilla fija, sin dependencias nuevas); cobertura de `lib/pricing/**` ≥ 90 %.",
+      "depends_on": [
+        "T010"
+      ],
+      "can_parallelize_with": [],
+      "files_affected": [
+        "web/src/lib/pricing/exclusions.ts",
+        "web/src/lib/pricing/discounts.ts",
+        "web/src/lib/pricing/segments.ts",
+        "web/src/lib/pricing/rows.ts",
+        "web/src/lib/pricing/index.ts"
+      ],
+      "complexity": "L",
+      "status": "pending"
+    },
+    {
+      "id": "T012",
+      "phase": 2,
+      "repo": "omero",
+      "description": "promoMath con applyMode (vista previa del admin)",
+      "detail": "`src/lib/promoMath.ts` usa el modo para \"Así queda en el ticket\" y el resumen (paga/ahorra/ganancia). Reusar la lógica del fixture; no portar el motor entero, solo el cálculo de una promo.",
+      "done_when": "`promoMath.test.ts` pasa con los casos FULL_SETS y escalones del fixture.",
+      "depends_on": [
+        "T003"
+      ],
+      "can_parallelize_with": [
+        "T010",
+        "T011"
+      ],
+      "files_affected": [
+        "src/lib/promoMath.ts",
+        "src/lib/promoMath.test.ts"
+      ],
+      "complexity": "M",
+      "status": "pending"
+    },
+    {
+      "id": "T013",
+      "phase": 3,
+      "repo": "omero-backend",
+      "description": "DiscountController + applyMode en PromotionController",
+      "detail": "`/api/discounts` (GET con ETag vía `CachedResponses`, POST, PUT, PATCH status, PUT order, DELETE) con `PERM_DESCUENTOS_VER` / `PERM_DESCUENTOS_GESTIONAR`. Alta de los permisos en el catálogo de permisos y asignación por default (VER al rol cajero, GESTIONAR al dueño/admin). `applyMode` expuesto en promociones.",
+      "done_when": "Tests de integración (Testcontainers): CRUD, 403 sin permiso, 304 con If-None-Match, ETag cambia al editar un descuento y al mover una categoría de negocio.",
+      "depends_on": [
+        "T007"
+      ],
+      "can_parallelize_with": [],
+      "files_affected": [
+        "controller/DiscountController.java",
+        "controller/PromotionController.java",
+        "config/permisos (catálogo)"
+      ],
+      "complexity": "M",
+      "status": "pending"
+    },
+    {
+      "id": "T014",
+      "phase": 3,
+      "repo": "omero-electron",
+      "description": "Caché SQLite y allowlist del recurso discounts",
+      "detail": "Migración SQLite nueva (tabla `discounts (id, json)`), ruta `{kind:'discounts'}` en `types.ts`/`snapshot.ts`/`catalog-proxy.ts`/`sqlite-store.ts` (replace/get, ETag), allowlist de `GET /api/discounts` para la sesión de dispositivo, espejo de `DESCUENTOS_VER`/`DESCUENTOS_GESTIONAR` en `shared/permissions.ts`.",
+      "done_when": "Tests de `migrations`, `sqlite-store`, `catalog-proxy.integration` y `allowlist.contract` pasan con el recurso nuevo; offline devuelve la última lista.",
+      "depends_on": [
+        "T006"
+      ],
+      "can_parallelize_with": [
+        "T010",
+        "T011"
+      ],
+      "files_affected": [
+        "web/src/lib/catalog/*",
+        "web/src/lib/device/allowlist*",
+        "web/src/shared/permissions.ts"
+      ],
+      "complexity": "M",
+      "status": "pending"
+    },
+    {
+      "id": "T015",
+      "phase": 3,
+      "repo": "omero-electron",
+      "description": "Hooks: useDiscounts, usePromotions y useCart sobre el motor",
+      "detail": "`useDiscounts` (GET, ACTIVE, por sortOrder). `usePromotions` queda solo como loader (borrar `applyPromotions`/`detectApplicablePromotions`, migrar sus tests al motor). `useCart`: estado `removedPromos`, `selectedDiscountIds`, `isCreditSale`; expone `rows`, `segments`, `total`, `removePromotion`, `addDiscount`, `removeDiscount`, `getCheckout()` con `droppedDiscounts`; limpia selección/exclusiones en `clearCart` y al cobrar. `useMemo` con todas las dependencias + `scheduleTick`.",
+      "done_when": "`useCart.test.ts` actualizado y en verde (agregar, quitar promo, re-evaluar por cantidad, agregar/quitar descuento, crédito quita descuentos).",
+      "depends_on": [
+        "T011",
+        "T014"
+      ],
+      "can_parallelize_with": [],
+      "files_affected": [
+        "web/src/app/pos/hooks/useDiscounts.ts",
+        "web/src/app/pos/hooks/usePromotions.ts",
+        "web/src/app/pos/hooks/useCart.ts",
+        "web/src/app/pos/types/index.ts"
+      ],
+      "complexity": "L",
+      "status": "pending"
+    },
+    {
+      "id": "T016",
+      "phase": 3,
+      "repo": "omero-electron",
+      "description": "Carrito: filas de promo/descuento y borrado por índice",
+      "detail": "`CartList`/`CartItem` renderizan `AdjustmentRow` (verde, importe negativo, `N ×` en combos, \"sin productos alcanzados\" en $0). Productos siempre a precio de lista. `DeleteModal` + `page.tsx`: la numeración incluye ajustes; borrar PROMO → `removePromotion`, DISCOUNT → `removeDiscount`.",
+      "done_when": "Tests de componente: se ven las filas del Flujo 1 y 3 de la spec; borrar la fila de promo deja el total en $8000 (Flujo 2).",
+      "depends_on": [
+        "T015"
+      ],
+      "can_parallelize_with": [
+        "T017",
+        "T018"
+      ],
+      "files_affected": [
+        "web/src/app/pos/components/cart/*",
+        "web/src/app/pos/components/modals/DeleteModal.tsx",
+        "web/src/app/pos/page.tsx"
+      ],
+      "complexity": "M",
+      "status": "pending"
+    },
+    {
+      "id": "T017",
+      "phase": 3,
+      "repo": "omero-electron",
+      "description": "DiscountsModal y teclas P y /",
+      "detail": "`DiscountsModal` (lista numerada, input de varios dígitos, Enter agrega, Esc cierra, agregados deshabilitados). `page.tsx`: `p`/`P` → productos, `/` → descuentos, el ruteo por modal abierto antes (peso conserva `/`). `KeyP` en `useKeyboard.web.ts`/`.legacy.ts`. `KeyboardGuide`: `P Productos`, `/ Descuentos`.",
+      "done_when": "Tests: `/` abre descuentos, `1`+Enter agrega, `12`+Enter elige el 12.º, `P` abre productos, `/` en el panel de peso sigue cambiando pestaña (`weightFlow.test.tsx` en verde).",
+      "depends_on": [
+        "T015"
+      ],
+      "can_parallelize_with": [
+        "T016",
+        "T018"
+      ],
+      "files_affected": [
+        "web/src/app/pos/components/modals/DiscountsModal.tsx",
+        "web/src/app/pos/page.tsx",
+        "web/src/app/pos/hooks/useKeyboard.*.ts",
+        "web/src/app/pos/components/keyboard/KeyboardGuide.tsx"
+      ],
+      "complexity": "M",
+      "status": "pending"
+    },
+    {
+      "id": "T018",
+      "phase": 3,
+      "repo": "omero-electron",
+      "description": "Fix del buscador de productos",
+      "detail": "`page.tsx` renderiza `ProductsModal` solo si `isOpen`, así `internalSearch` se desmonta al cerrar (Esc, elegir producto, click afuera).",
+      "done_when": "Test: escribir \"pan\", cerrar y reabrir con `P` → buscador vacío y lista completa (Flujo 4).",
+      "depends_on": [
+        "T001"
+      ],
+      "can_parallelize_with": [
+        "T010",
+        "T011",
+        "T014"
+      ],
+      "files_affected": [
+        "web/src/app/pos/page.tsx",
+        "web/src/app/pos/components/modals/ProductsModal.tsx"
+      ],
+      "complexity": "S",
+      "status": "pending"
+    },
+    {
+      "id": "T019",
+      "phase": 3,
+      "repo": "omero-electron",
+      "description": "Payload de venta por tramos + crédito en el cobro",
+      "detail": "`buildSalePayload` arma `items` desde `segments` con `listPrice` y `discounts[]` (la agregación `000` no cambia). `PaymentModal`: al elegir Crédito (o mixto) pasa `isCreditSale`, se recalcula y se notifica qué descuentos se quitaron antes de confirmar. Verificar que outbox y `stock-adjust` suman bien por producto con tramos.",
+      "done_when": "Tests: Σ items.total == total mostrado; 3 panchos FULL_SETS → 2 tramos; queso con descuento lleva listPrice y discounts; venta a crédito sin el descuento no aplicable; `outbox.integration` y `stock-adjust` en verde.",
+      "depends_on": [
+        "T015"
+      ],
+      "can_parallelize_with": [
+        "T016",
+        "T017"
+      ],
+      "files_affected": [
+        "web/src/app/pos/hooks/useSales.ts",
+        "web/src/app/pos/components/modals/PaymentModal.tsx",
+        "web/src/lib/outbox/*"
+      ],
+      "complexity": "M",
+      "status": "pending"
+    },
+    {
+      "id": "T020",
+      "phase": 3,
+      "repo": "omero",
+      "description": "Admin: switch \"Solo combos completos\" en el editor de promos",
+      "detail": "En el paso Productos y precios (Por cantidad) y en Cuándo aplica (resto), switch con ayuda (\"3 panchos → 1 combo + 1 a precio normal\"). `promotionsApi.ts` manda/lee `applyMode`. La vista previa usa `promoMath` (T012).",
+      "done_when": "`promoFormLogic.test.ts` y `promotionsApi.test.ts` en verde con applyMode; promo existente abre en ALL_UNITS.",
+      "depends_on": [
+        "T012",
+        "T013"
+      ],
+      "can_parallelize_with": [
+        "T021"
+      ],
+      "files_affected": [
+        "src/app/admin/promotions/editor/**",
+        "src/lib/promotionsApi.ts"
+      ],
+      "complexity": "M",
+      "status": "pending"
+    },
+    {
+      "id": "T021",
+      "phase": 3,
+      "repo": "omero",
+      "description": "Admin: pantalla de Descuentos",
+      "detail": "`src/app/admin/discounts/` (lista con índice del POS, nombre, %, alcance, chips de combinabilidad, estado, reordenar con flechas; formulario con nombre, %, buscadores multi de negocios y categorías, 3 switches explicados, vista previa con un ejemplo), `src/lib/discountsApi.ts` (+test), entrada de menú bajo Promociones, gating por `DESCUENTOS_VER`/`GESTIONAR`. Misma estética que promociones-v2.",
+      "done_when": "Tests de `discountsApi` y de la lógica del formulario (validaciones: % entre 0,01 y 100, alcance obligatorio); crear/pausar/reordenar funciona contra el backend local.",
+      "depends_on": [
+        "T013"
+      ],
+      "can_parallelize_with": [
+        "T020"
+      ],
+      "files_affected": [
+        "src/app/admin/discounts/**",
+        "src/lib/discountsApi.ts",
+        "menú admin"
+      ],
+      "complexity": "L",
+      "status": "pending"
+    },
+    {
+      "id": "T022",
+      "phase": 4,
+      "repo": "omero-backend",
+      "description": "Integración de ventas, descuentos y crédito",
+      "detail": "Testcontainers: venta online y offline con descuentos (persisten `list_price` y `sale_item_discounts`); descuento con % distinto → `DISCOUNT_MISMATCH` y la venta se guarda; descuento borrado entre venta offline y subida → se acepta el snapshot; cobro de fiado con descuento activo, pausado y borrado; estadísticas de promo cuentan solo las unidades en promo.",
+      "done_when": "`mvn verify` en verde con los tests nuevos.",
+      "depends_on": [
+        "T008",
+        "T009",
+        "T013"
+      ],
+      "can_parallelize_with": [],
+      "files_affected": [
+        "src/test/java/com/omero/integration/Discount*Test.java",
+        "…/SaleDiscount*Test.java",
+        "…/CreditDiscount*Test.java"
+      ],
+      "complexity": "L",
+      "status": "pending"
+    },
+    {
+      "id": "T023",
+      "phase": 4,
+      "repo": "omero-electron",
+      "description": "Flujo integral del POS + benchmark",
+      "detail": "Test tipo `weightFlow.test.tsx`: cargar panchos y queso, quitar promo, `/` + `1`, cobrar y verificar el payload exacto de la spec (Flujos 1–4). Benchmark vitest no bloqueante: `price()` con 100 líneas × 50 promos < 5 ms.",
+      "done_when": "`npm --prefix web run check` en verde (umbral 85 %, `lib/pricing/**` ≥ 90 %); benchmark reporta < 5 ms.",
+      "depends_on": [
+        "T016",
+        "T017",
+        "T018",
+        "T019"
+      ],
+      "can_parallelize_with": [
+        "T022"
+      ],
+      "files_affected": [
+        "web/src/app/pos/__tests__/promosDiscountsFlow.test.tsx",
+        "web/src/lib/pricing/price.bench.ts"
+      ],
+      "complexity": "M",
+      "status": "pending"
+    },
+    {
+      "id": "T024",
+      "phase": 4,
+      "repo": "todas",
+      "description": "Prueba manual cruzada (backend + POS desktop + admin)",
+      "detail": "Con backend local: crear \"10% Fiambrería\" y una promo FULL_SETS en el admin; en el POS desktop recorrer los 4 flujos online y offline (cortar el backend, cobrar, reconectar), y un fiado con descuento que después se pausa.",
+      "done_when": "Checklist de los criterios de aceptación de la spec funcional tildado, con capturas en el PR.",
+      "depends_on": [
+        "T020",
+        "T021",
+        "T022",
+        "T023"
+      ],
+      "can_parallelize_with": [],
+      "files_affected": [
+        "—"
+      ],
+      "complexity": "M",
+      "status": "pending"
+    },
+    {
+      "id": "T025",
+      "phase": 5,
+      "repo": "todas",
+      "description": "Guías de usuario, docs y PRs",
+      "detail": "Guía `descuentos` y actualización de `promociones` (modo combos completos) en el admin, como exige el CLAUDE.md. Actualizar CLAUDE.md de electron (motor `lib/pricing`, teclas P y /) y del backend (descuentos, validador, CreditMath). Logs: `info` al crear venta con descuentos (cantidad y monto), `warn` en `DISCOUNT_MISMATCH`. Un PR por app hacia develop: backend primero.",
+      "done_when": "3 PR abiertos hacia develop con descripción, checklist de aceptación y orden de merge (backend → POS → admin).",
+      "depends_on": [
+        "T024"
+      ],
+      "can_parallelize_with": [],
+      "files_affected": [
+        "CLAUDE.md (x3)",
+        "src/app/admin/guides/*"
+      ],
+      "complexity": "S",
+      "status": "pending"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import type { CartItem } from '../../types'
+import type { CartRow } from '@/lib/pricing'
 import { lineQuantityLabel } from '../../lib/cartLines'
 import { STRINGS } from '../../constants/strings'
 import { KeyboardGuide } from '../keyboard/KeyboardGuide'
@@ -7,7 +7,7 @@ import { formatMoney } from '@/lib/money'
 
 interface DeleteModalProps {
   show: boolean
-  cart: CartItem[]
+  rows: CartRow[]
   deleteInput: string
   showClearConfirmation: boolean
   onClose: () => void
@@ -18,7 +18,7 @@ interface DeleteModalProps {
 
 export const DeleteModal = ({
   show,
-  cart,
+  rows,
   deleteInput,
   showClearConfirmation,
   onClose,
@@ -36,7 +36,7 @@ export const DeleteModal = ({
         <div className="text-center py-2">
           <div className="mx-auto mb-4 flex h-24 w-24 items-center justify-center rounded-[28px] bg-[var(--pos-danger-soft)] text-5xl">🗑️</div>
           <div className="mb-6 text-lg font-semibold text-[var(--pos-ink-2)]">
-            {STRINGS.DELETE_CLEAR_SUBTITLE} {cart.length} {STRINGS.CART_ITEMS_COUNT}
+            {STRINGS.DELETE_CLEAR_SUBTITLE} {rows.length} {STRINGS.CART_ITEMS_COUNT}
           </div>
           <div className="space-y-3">
             <button onClick={onClearAll} className="o-btn o-btn-danger w-full !rounded-2xl !py-4 !text-lg">
@@ -55,7 +55,7 @@ export const DeleteModal = ({
     <Modal
       {...common}
       title={STRINGS.DELETE_TITLE}
-      subtitle={`Total: ${cart.length} ${STRINGS.CART_ITEMS_COUNT}`}
+      subtitle={`Total: ${rows.length} ${STRINGS.CART_ITEMS_COUNT}`}
       footer={
         <div className="w-full text-center">
           <div className="mb-3 text-sm text-[var(--pos-muted)]">
@@ -76,14 +76,14 @@ export const DeleteModal = ({
 
       {/* Productos ocupando todo el ancho */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-3">
-        {[...cart].reverse().map((item, reverseIndex) => (
-          <div key={item.id} className="pos-line !flex-col !items-stretch !gap-1 !p-3 hover:!border-[var(--pos-danger)]">
+        {rows.map((row, index) => (
+          <div key={row.kind === 'PRODUCT' ? row.item.id : row.kind + row.refId} className="pos-line !flex-col !items-stretch !gap-1 !p-3 hover:!border-[var(--pos-danger)]">
             <div className="pos-line-idx mx-auto mb-1">
-              {reverseIndex + 1}
+              {index + 1}
             </div>
-            <div className="text-[var(--pos-ink)] font-semibold text-sm text-center truncate">{item.name}</div>
-            <div className="text-[var(--pos-muted)] text-xs text-center">{STRINGS.PRODUCT_QUANTITY} {lineQuantityLabel(item)}</div>
-            <div className="pos-num text-[var(--pos-primary)] font-extrabold text-sm text-center">{formatMoney(item.total)}</div>
+            <div className="text-[var(--pos-ink)] font-semibold text-sm text-center truncate">{row.kind === 'PRODUCT' ? row.item.name : row.name}</div>
+            <div className="text-[var(--pos-muted)] text-xs text-center">{row.kind === 'PRODUCT' ? STRINGS.PRODUCT_QUANTITY + ' ' + lineQuantityLabel(row.item) : row.kind === 'PROMO' ? 'Promoción' : 'Descuento'}</div>
+            <div className="pos-num text-[var(--pos-primary)] font-extrabold text-sm text-center">{formatMoney(row.kind === 'PRODUCT' ? row.item.total : row.total)}</div>
           </div>
         ))}
       </div>

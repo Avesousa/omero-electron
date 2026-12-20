@@ -25,7 +25,7 @@ export const useKeyboard = (onKeyPress: (key: string) => void) => {
         'NumpadAdd': '+', 'NumpadSubtract': '-', 'Minus': '-', 'NumpadEnter': 'Enter',
         'Enter': 'Enter', 'NumpadDecimal': '.', 'Period': '.',
         'Backspace': 'Backspace',
-        'NumpadMultiply': '*', 'Escape': 'Escape', 'Slash': '/', 'NumpadDivide': '/',
+        'KeyP': 'P', 'NumpadMultiply': '*', 'Escape': 'Escape', 'Slash': '/', 'NumpadDivide': '/',
         'MetaLeft': 'Escape', 'MetaRight': 'Escape',
         'Tab': 'Tab'
       }

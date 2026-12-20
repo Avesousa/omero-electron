@@ -1,7 +1,9 @@
 'use client'
 
 import { useState, useEffect, useMemo, useRef } from 'react'
-import type { CartItem, InputMode, DeleteModalState, Product } from './types'
+import { DiscountsModal } from './components/modals/DiscountsModal'
+import type { Discount } from '@/lib/pricing'
+import type { CartItem, InputMode, DeleteModalState, Product, PaymentMethod } from './types'
 import { STRINGS, MOCK_PRODUCTS } from './constants'
 
 // Components
@@ -81,6 +83,7 @@ export default function POSPage() {
   const [isMultiplyMode, setIsMultiplyMode] = useState(false)
   const [currentCartQuantity, setCurrentCartQuantity] = useState(0)
   const [previousCartQuantity, setPreviousCartQuantity] = useState(0)
+  const [discountIndex, setDiscountIndex] = useState<string | null>(null)
   const [productsModal, setProductsModal] = useState({
     isOpen: false,
     searchQuery: ''
@@ -115,10 +118,14 @@ export default function POSPage() {
     mpConnected: isMpApiConnected,
     lastPaymentTime,
   })
+  const canUseDiscounts = useHasPermission('DESCUENTOS_VER')
   const {
+    rows, discounts, selectedDiscountIds, addDiscount, removeDiscount, removePromotion,
     cart, addToCart, addWeightToCart, updateCartItemQuantity, updateCartItemWeight, removeFromCart, clearCart, total, getCheckout,
-  } = useCart(showNotification)
+  } = useCart(showNotification, canUseDiscounts)
   const checkoutItems = useRef<CartItem[]>([])
+  const checkoutTime = useRef<Date | undefined>(undefined)
+  const confirmingZeroSale = useRef(false)
   const { 
     paymentState, 
     openPaymentModal, 
@@ -513,6 +520,7 @@ export default function POSPage() {
     if (canCredit) void refreshCustomers()
     const checkout = getCheckout()
     checkoutItems.current = checkout.items
+    checkoutTime.current = checkout.asOf
     openPaymentModal(checkout.total, creditCollection ? { creditDebt: creditCollection.debt, creditCustomer: creditCollection.customer } : {})
   }
 
@@ -625,18 +633,44 @@ export default function POSPage() {
     }
   }
 
+  const choosePaymentMethod = (method: PaymentMethod) => {
+    if (method.kind !== 'CREDIT') {
+      selectPaymentMethod(method)
+      return
+    }
+    const checkout = getCheckout(true, checkoutTime.current)
+    checkoutItems.current = checkout.items
+    selectPaymentMethod(method, checkout.total)
+    if (checkout.droppedDiscounts.length) {
+      const names = checkout.droppedDiscounts.map(d => d.name).join(', ')
+      showNotification('Se quitaron del fiado: ' + names, 'info')
+    }
+  }
+
+  const chooseDiscount = (discount: Discount) => {
+    if (selectedDiscountIds.includes(discount.id)) {
+      showNotification('Ese descuento ya está agregado.', 'info')
+      return
+    }
+    addDiscount(discount.id)
+    setDiscountIndex(null)
+  }
+
   // Delete modal handlers
   const handleDeleteProduct = (index: number) => {
-    const actualIndex = cart.length - 1 - index
-    removeFromCart(actualIndex)
+    const row = rows[index]
+    if (!row) return
+    if (row.kind === 'PRODUCT') removeFromCart(cart.findIndex(item => item.id === row.item.id))
+    else if (row.kind === 'PROMO') removePromotion(row.refId)
+    else removeDiscount(row.refId)
 
-    if (cart.length <= 1) {
+    if (rows.length <= 1) {
       setDeleteModal(prev => ({ ...prev, isOpen: false }))
     }
   }
 
   const handleOpenDeleteModal = () => {
-    if (cart.length > 0) {
+    if (rows.length > 0) {
       setDeleteModal(prev => ({
         ...prev,
         isOpen: true,
@@ -700,7 +734,7 @@ export default function POSPage() {
 
       // Solo limpiar y cerrar si la venta se guardó exitosamente
       if (result) {
-        if (cart.length > 0) clearCart()
+        if (rows.length > 0) clearCart()
         setMode('code')
         setCurrentInput('')
         setCashReceived('')
@@ -713,6 +747,13 @@ export default function POSPage() {
   // Inicia el polling de MP en el momento que el cajero confirma el pago con MP,
   // antes de que la venta se guarde — el backend se encarga de encontrar la transferencia.
   const handleConfirmPayment = () => {
+    if (!paymentState.paymentMethod && paymentState.saleTotal + paymentState.collectAmount === 0 && cart.length > 0) {
+      if (confirmingZeroSale.current) return
+      confirmingZeroSale.current = true
+      void handlePaymentComplete(true, { payments: [], change: 0, collectAmount: 0, creditCustomer: null })
+        .finally(() => { confirmingZeroSale.current = false })
+      return
+    }
     if (paymentState.paymentMethod?.kind === 'MERCADOPAGO') {
       triggerPollingIfNeeded(parseFloat(paymentState.paymentInput) || 1)
     }
@@ -724,6 +765,17 @@ export default function POSPage() {
     // Panel de peso abierto: todas las teclas son suyas (no se puede seguir sin cargar peso o cantidad, o cancelar).
     if (weightEntry) {
       handleWeightKey(weightEntry, key)
+      return
+    }
+    if (discountIndex !== null) {
+      if (key === 'Escape') setDiscountIndex(null)
+      else if (key === 'Backspace') setDiscountIndex(discountIndex.slice(0, -1))
+      else if (/^\d$/.test(key)) setDiscountIndex(discountIndex + key)
+      else if (key === 'Enter') {
+        const discount = discounts[Number(discountIndex) - 1]
+        if (discount) chooseDiscount(discount)
+        else showNotification('Elegí un número de la lista de descuentos.', 'info')
+      }
       return
     }
     if (showOutboxList) {
@@ -842,7 +894,7 @@ export default function POSPage() {
       if (key === '-') {
         if (deleteModal.deleteModalInput.trim()) {
           const displayIndex = parseInt(deleteModal.deleteModalInput.trim())
-          if (displayIndex >= 1 && displayIndex <= cart.length) {
+          if (displayIndex >= 1 && displayIndex <= rows.length) {
             handleDeleteProduct(displayIndex - 1)
             setDeleteModal(prev => ({ ...prev, deleteModalInput: '' }))
           } else {
@@ -911,6 +963,10 @@ export default function POSPage() {
 
     // Handle payment modal
     if (paymentState.showPaymentModal && !paymentState.paymentMethod) {
+      if (key === 'Enter' && paymentState.saleTotal + paymentState.collectAmount === 0) {
+        handleConfirmPayment()
+        return
+      }
       // Teclas 1-6: eligen el medio de pago que las tiene asignadas (Configuración → Medios de pago)
       const byKey = /^[1-6]$/.test(key) ? visiblePaymentMethods.find(m => m.shortcutKey === Number(key)) : undefined
       if (byKey) {
@@ -918,7 +974,7 @@ export default function POSPage() {
           showNotification('MercadoPago no está habilitado sin conexión. Elegí otro medio de pago.', 'error')
           return
         }
-        selectPaymentMethod(byKey)
+        choosePaymentMethod(byKey)
         return
       } else if (key === 'Escape') {
         closePaymentModal()
@@ -986,8 +1042,11 @@ export default function POSPage() {
       setShowMpTransactions(true)
     } else if (key === 'c' || key === 'C') {
       handleOpenClientsModal()
-    } else if (key === '/') {
+    } else if (key === 'p' || key === 'P') {
       handleOpenProductsModal()
+    } else if (key === '/') {
+      if (canUseDiscounts) setDiscountIndex('')
+      else showNotification('No tenés permiso para ver descuentos.', 'info')
     } else if (key === '*') {
       // Multiplicar/agregar cantidad del último producto agregado
       if (cart.length > 0) {
@@ -1166,7 +1225,7 @@ export default function POSPage() {
 
               {/* Cart Items - Scrollable area */}
               <div className="flex-1 overflow-y-auto min-h-0 mb-4">
-                <CartList cart={cart} creditLines={creditLines} creditCustomerName={creditCollection?.customer.name} />
+                <CartList rows={rows} creditLines={creditLines} creditCustomerName={creditCollection?.customer.name} />
               </div>
 
               {/* Cart Summary - Fixed at bottom */}
@@ -1198,7 +1257,7 @@ export default function POSPage() {
         mpConnected={mpConnected}
         mpDisabled={mpBlocked}
         methods={visiblePaymentMethods}
-        onSelectMethod={selectPaymentMethod}
+        onSelectMethod={choosePaymentMethod}
         onConfirmPayment={
           paymentState.showingChange
             ? () => confirmChange(handlePaymentComplete)
@@ -1222,7 +1281,7 @@ export default function POSPage() {
 
       <DeleteModal
         show={deleteModal.isOpen}
-        cart={cart}
+        rows={rows}
         deleteInput={deleteModal.deleteModalInput}
         showClearConfirmation={deleteModal.showClearConfirmation}
         onClose={handleCloseDeleteModal}
@@ -1244,14 +1303,18 @@ export default function POSPage() {
         onKeyPress={handleKeyPress}
       />
 
-      <ProductsModal
-        show={productsModal.isOpen}
+      {discountIndex !== null && <DiscountsModal
+        discounts={discounts} selectedIds={selectedDiscountIds} index={discountIndex}
+        onSelect={chooseDiscount} onClose={() => setDiscountIndex(null)}
+      />}
+      {productsModal.isOpen && <ProductsModal
+        show
         products={products}
         searchQuery={productsModal.searchQuery}
         onClose={handleCloseProductsModal}
         onSelect={handleSelectProductFromModal}
         onKeyPress={handleKeyPress}
-      />
+      />}
 
       <ClientsCreditModal
         show={clientsModal.isOpen}

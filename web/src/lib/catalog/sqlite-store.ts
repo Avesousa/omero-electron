@@ -178,7 +178,7 @@ export class SqliteCatalogStore implements CatalogStore {
 
   touch(key: string, now: Date = new Date()): void {
     const at = now.toISOString()
-    if (key === 'products' || key === 'promotions') {
+    if (key === 'products' || key === 'promotions' || key === 'discounts') {
       this.conn.prepare('UPDATE sync_meta SET last_sync_at = ? WHERE resource = ?').run(at, key)
     } else if (key.startsWith(SETTING_ETAG_PREFIX)) {
       this.conn.prepare('UPDATE settings SET synced_at = ? WHERE key = ?').run(at, key.slice(SETTING_ETAG_PREFIX.length))
@@ -241,9 +241,17 @@ export class SqliteCatalogStore implements CatalogStore {
   }
 
   replacePromotions(items: PromotionLike[], now: Date = new Date(), etag?: string | null): SnapshotResult {
-    return this.snapshot('promotions', items, now, (db, list) => {
-      db.exec('DELETE FROM promotions')
-      const insert = db.prepare(`INSERT INTO promotions (id, json) VALUES (?, ?)
+    return this.replaceList('promotions', items, now, etag)
+  }
+
+  replaceDiscounts(items: PromotionLike[], now: Date = new Date(), etag?: string | null): SnapshotResult {
+    return this.replaceList('discounts', items, now, etag)
+  }
+
+  private replaceList(resource: 'promotions' | 'discounts', items: PromotionLike[], now: Date, etag?: string | null): SnapshotResult {
+    return this.snapshot(resource, items, now, (db, list) => {
+      db.exec(`DELETE FROM ${resource}`)
+      const insert = db.prepare(`INSERT INTO ${resource} (id, json) VALUES (?, ?)
        ON CONFLICT(id) DO UPDATE SET json = excluded.json`)
       for (const p of list) insert.run(String(p.id), JSON.stringify(p))
     }, etag)
@@ -294,6 +302,10 @@ export class SqliteCatalogStore implements CatalogStore {
 
   getProducts(): string[] {
     return (this.conn.prepare('SELECT json FROM products ORDER BY rowid').all() as { json: string }[]).map((r) => r.json)
+  }
+
+  getDiscounts(): string[] {
+    return (this.conn.prepare('SELECT json FROM discounts ORDER BY rowid').all() as { json: string }[]).map(r => r.json)
   }
 
   getPromotions(): string[] {

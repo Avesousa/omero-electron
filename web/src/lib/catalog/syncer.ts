@@ -259,6 +259,7 @@ export class CatalogSyncer {
     const routes: { path: string; route: CatalogRoute; optional?: boolean; permissioned?: boolean }[] = [
       { path: '/api/products', route: { kind: 'products' } },
       { path: '/api/promotions', route: { kind: 'promotions' } },
+      { path: '/api/discounts', route: { kind: 'discounts' }, optional: true, permissioned: true },
       // Configuración que el POS necesita sin conexión. No crítica: un 404 (backend viejo) o un error no dispara la
       // recuperación; si la red cayó ya lo detectan products/promotions.
       { path: '/api/business/config/mp_offline', route: { kind: 'setting', key: 'mp_offline' }, optional: true },

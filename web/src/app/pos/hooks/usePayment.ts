@@ -85,9 +85,13 @@ export const usePayment = (showNotification?: (message: string, type: 'success' 
     setPaymentState(initialState)
   }
 
-  const selectPaymentMethod = (method: PaymentMethod | null) => {
+  const selectPaymentMethod = (method: PaymentMethod | null, saleTotal?: number) => {
     setPaymentState(prev => ({
       ...prev,
+      ...(saleTotal != null ? {
+        saleTotal,
+        remainingAmount: round2(prev.remainingAmount + saleTotal - prev.saleTotal),
+      } : {}),
       paymentMethod: method,
       paymentInput: ''
     }))

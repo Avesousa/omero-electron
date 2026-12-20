@@ -1,14 +1,38 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useCallback } from 'react'
 import type { CartItem, Product } from '../types'
 import { STRINGS } from '../constants/strings'
+import { price, fingerprint } from '@/lib/pricing'
+import { getTenantTimeZone } from '@/lib/tenantTime'
+import { useDiscounts } from './useDiscounts'
 import { usePromotions } from './usePromotions'
 import { isWeightLine, newLineId, unitLine, weightLine } from '../lib/cartLines'
 import { lineTotal, roundKg } from '@/lib/quantity'
 
-export const useCart = (showNotification?: (message: string, type: 'success' | 'error' | 'info') => void) => {
+export const useCart = (showNotification?: (message: string, type: 'success' | 'error' | 'info') => void, canUseDiscounts = true) => {
   const [rawCart, setRawCart] = useState<CartItem[]>([])
   const [scheduleTick, setScheduleTick] = useState(0)
-  const { applyPromotions, promotions } = usePromotions()
+  const { promotions } = usePromotions()
+  const discounts = useDiscounts(canUseDiscounts)
+  const [selectedDiscountIds, setSelectedDiscountIds] = useState<string[]>([])
+  const [removedPromos, setRemovedPromos] = useState(new Map<string,string>())
+  const cart = rawCart
+  const removePromotion = (id: string) => {
+    const promo = promotions.find(p => p.id === id)
+    if (promo) setRemovedPromos(prev => new Map(prev).set(id, fingerprint(cart, promo)))
+  }
+  useEffect(() => {
+    if (!removedPromos.size) return
+    const next = new Map(removedPromos)
+    for (const [id, signature] of removedPromos) {
+      const promo = promotions.find(p => p.id === id)
+      if (!promo || signature !== fingerprint(rawCart, promo)) next.delete(id)
+    }
+    if (next.size !== removedPromos.size) setRemovedPromos(next)
+  }, [rawCart, promotions, removedPromos])
+  const addDiscount = (id: string) => {
+    if (discounts.some(d => d.id === id)) setSelectedDiscountIds(prev => prev.includes(id) ? prev : [...prev,id])
+  }
+  const removeDiscount = (id: string) => setSelectedDiscountIds(prev => prev.filter(d => d !== id))
   const watchSchedule = rawCart.length > 0 && promotions.some(promo =>
     promo.startsAt || promo.endsAt || promo.days?.length || (promo.timeFrom && promo.timeTo)
   )
@@ -19,15 +43,17 @@ export const useCart = (showNotification?: (message: string, type: 'success' | '
     return () => window.clearInterval(timer)
   }, [watchSchedule])
 
-  const cart = useMemo(() => {
-    if (rawCart.length === 0) return []
-    return applyPromotions(rawCart)
-  }, [rawCart, applyPromotions, scheduleTick])
-
-  // El cobro recalcula justo al abrirse y conserva esas líneas durante el pago.
-  const getCheckout = () => {
-    const items = applyPromotions(rawCart)
-    return { items, total: cartTotal(items) }
+  const calculate = useCallback((isCreditSale = false, now = new Date()) => price({
+    cart, promotions, discounts, selectedDiscountIds, removedPromos, isCreditSale, now, timeZone: getTenantTimeZone(),
+  }), [cart, promotions, discounts, selectedDiscountIds, removedPromos])
+  const priced = useMemo(() => calculate(), [calculate, scheduleTick])
+  const getCheckout = (isCreditSale = false, now = new Date()) => {
+    const result = calculate(isCreditSale, now)
+    if (result.droppedDiscounts.length) {
+      const dropped = new Set(result.droppedDiscounts.map(d => d.id))
+      setSelectedDiscountIds(prev => prev.filter(id => !dropped.has(id)))
+    }
+    return { ...result, items: result.segments, asOf: now }
   }
 
   /** Agrega unidades. Las líneas por unidad de un mismo producto se acumulan en una sola. */
@@ -101,6 +127,8 @@ export const useCart = (showNotification?: (message: string, type: 'success' | '
 
   const clearCart = () => {
     setRawCart([])
+    setSelectedDiscountIds([])
+    setRemovedPromos(new Map())
     if (showNotification) {
       showNotification(STRINGS.NOTIF_CART_CLEARED, 'success')
     }
@@ -114,12 +142,9 @@ export const useCart = (showNotification?: (message: string, type: 'success' | '
     updateCartItemWeight,
     removeFromCart,
     clearCart,
-    total: cartTotal(cart),
+    ...priced,
+    discounts, selectedDiscountIds, addDiscount, removeDiscount, removePromotion,
     getCheckout,
     itemCount: cart.length
   }
-}
-
-function cartTotal(items: CartItem[]): number {
-  return Math.round(items.reduce((sum, item) => sum + (item.total || 0), 0) * 100) / 100
 }

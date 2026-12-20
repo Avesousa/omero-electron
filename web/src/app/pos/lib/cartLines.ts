@@ -54,6 +54,7 @@ export function unitLine(product: Product, quantity: number, originalPrice?: num
   const line: CartItem = {
     id: newLineId(),
     code: product.code,
+    categoryId: product.categoryId ?? product.category?.id,
     name: product.name,
     price,
     quantity,
@@ -76,6 +77,7 @@ export function weightLine(product: Product, weightKg: number, labelTotal?: numb
   return {
     id: newLineId(),
     code: product.code,
+    categoryId: product.categoryId ?? product.category?.id,
     name: product.name,
     price,
     quantity,

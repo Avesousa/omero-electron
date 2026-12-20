@@ -155,6 +155,16 @@ export const PaymentModal = ({
     )
   }
 
+  if (!paymentMethod && total === 0 && !collectStep) {
+    return <Modal {...shell} title="Venta sin saldo a cobrar">
+      <div className="space-y-4">
+        <div className="pos-pay-amount pos-num">{formatMoney(0)}</div>
+        <button onClick={onConfirmPayment} className="pos-btn is-accent">Registrar venta · Enter</button>
+        <button onClick={onCancel} className="pos-btn">Cancelar · Esc</button>
+      </div>
+    </Modal>
+  }
+
   // Elección del medio de pago
   if (!paymentMethod) {
     return (

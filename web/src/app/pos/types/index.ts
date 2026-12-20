@@ -14,6 +14,7 @@ export interface Product {
   /** En unidades, o en kg si el producto lleva peso. */
   stock: number
   costPrice?: number
+  categoryId?: string
   category?: any
   /** UNIT (por unidad, el default), GRAMS (por peso) o MIXED (por unidad y por peso). */
   saleFormat?: SaleFormat
@@ -34,6 +35,7 @@ export interface CartItem {
   /** Unidades, o kg si `saleUnit` es KG. */
   quantity: number
   total: number
+  categoryId?: string
   originalPrice?: number // Precio original antes de promoción
   promotionId?: string // ID de la promoción aplicada
   promotionName?: string // Nombre de la promoción aplicada

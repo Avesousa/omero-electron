@@ -30,7 +30,7 @@ export const useKeyboard = (onKeyPress: (key: string) => void) => {
         'NumpadAdd': '+', 'NumpadSubtract': '-', 'NumpadEnter': 'Enter',
         'Enter': 'Enter', 'NumpadDecimal': '.', 'Period': '.',
         'Backspace': 'Backspace',
-        'NumpadMultiply': '*', 'Escape': 'Escape', 'Slash': '/', 'NumpadDivide': '/',
+        'KeyP': 'P', 'NumpadMultiply': '*', 'Escape': 'Escape', 'Slash': '/', 'NumpadDivide': '/',
         'MetaLeft': 'Escape', 'MetaRight': 'Escape',
         // Some external numpads send ShiftLeft/ShiftRight or NumLock for their Esc key
         'ShiftLeft': 'Escape', 'ShiftRight': 'Escape',

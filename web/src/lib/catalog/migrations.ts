@@ -60,6 +60,11 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    version: 4,
+    description: 'descuentos de caja',
+    sql: 'CREATE TABLE discounts (id TEXT PRIMARY KEY, json TEXT NOT NULL)',
+  },
 ]
 
 /** Versión de esquema más nueva que conoce este build. */

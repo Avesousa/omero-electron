@@ -79,6 +79,14 @@ function serveFromCache(
       syncedAt = meta.lastSyncAt
       break
     }
+    case 'discounts': {
+      if (!permissionsFromAuthHeader(authorization)?.includes('DESCUENTOS_VER')) return null
+      const meta = store.getMeta('discounts')
+      if (!meta) return null
+      body = listBody(store.getDiscounts())
+      syncedAt = meta.lastSyncAt
+      break
+    }
     case 'promotions': {
       const meta = store.getMeta('promotions')
       if (!meta) return null
