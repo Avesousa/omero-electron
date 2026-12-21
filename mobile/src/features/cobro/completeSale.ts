@@ -5,12 +5,11 @@ import { outbox } from '../../outbox'
 import { useCart } from '../../state/cart'
 import { cashFieldsForSale } from '../../state/cashSession'
 import { useSession } from '../../state/session'
-import { toast } from '../../ui/Toast'
 import { buildSaleOutboxItem } from './checkoutSale'
 
 /**
  * Registra la venta: la guarda en la cola del celular (no necesita señal) y dispara el envío. Después vacía el carrito
- * y avisa. Devuelve el cambio para que la pantalla lo muestre si hace falta.
+ * (el aviso de venta cobrada lo muestra la pantalla de cobro). Devuelve el cambio para que la pantalla lo muestre si hace falta.
  */
 export async function completeSale(args: { clientId: string; items: CartItem[]; total: number; lines: PaymentLine[] }) {
   // Solo una caja ABIERTA: una caja en cierre no recibe ventas nuevas (desarmaría el arqueo).
@@ -28,6 +27,5 @@ export async function completeSale(args: { clientId: string; items: CartItem[]; 
   void outbox.flush()
   useCart.getState().clear()
   success()
-  toast('Venta cobrada', 'success')
   return item
 }

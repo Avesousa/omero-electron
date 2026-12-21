@@ -7,7 +7,7 @@ import type { CartItem } from '../../domain/types'
 import { failure, success, tap } from '../../native/haptics'
 import { useCart } from '../../state/cart'
 import { useCatalog } from '../../state/catalog'
-import { Button } from '../../ui/Button'
+import { TotalDropup } from '../../ui/TotalDropup'
 import { toast } from '../../ui/Toast'
 import { addByCode, addFreePrice, type AddUi } from './actions'
 import { scanWithCamera } from './cameraScanner'
@@ -124,6 +124,9 @@ export function SaleScreen() {
 
   useHardwareKeys({ onScan: onScanned, onKey: press }, !sheetOpen)
 
+  // Lo que se muestra abajo: las líneas por peso cuentan como un producto.
+  const units = items.reduce((n, i) => n + (i.saleUnit === 'KG' ? 1 : i.quantity), 0)
+
   const openLine = (item: CartItem) => {
     const raw = useCart.getState().items.find(i => i.id === item.id)
     if (!raw) return
@@ -140,9 +143,18 @@ export function SaleScreen() {
       <section className="space-y-2 rounded-t-3xl bg-surface p-3 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]">
         <CodeDisplay state={keypad} scanning={scanning} onScan={() => void scanCamera()} />
         <SaleKeypad onKey={press} />
-        <Button big className="w-full text-xl" disabled={!items.length} onClick={() => navigate('/cobrar')}>
-          {items.length ? `Cobrar ${formatMoney(total)}` : 'Cobrar'}
-        </Button>
+        <TotalDropup
+          embedded
+          total={formatMoney(total)}
+          count={units === 0 ? 'Sin productos' : `${units} ${units === 1 ? 'producto' : 'productos'}`}
+          title="Venta en curso"
+          cta="Cobrar"
+          ctaDisabled={!items.length}
+          onCta={() => navigate('/cobrar')}
+          empty={<p className="px-4 py-8 text-center text-ink-3">Todavía no agregaste productos.</p>}
+        >
+          {items.length > 0 && <CartList items={items} onTap={openLine} onRemove={removeLine} />}
+        </TotalDropup>
       </section>
 
       <WeightSheet flow={weight} />

@@ -1,6 +1,7 @@
 import { Delete, Loader2, Plus, ScanBarcode, Trash2, X } from 'lucide-react'
 import type { KeypadState } from '../keypad'
 import { PadKey } from './PadKey'
+import { useTyping } from '../../../ui/useTyping'
 
 /** Visor del código (o de la cantidad, con ×) y el botón de la cámara. */
 export function CodeDisplay({ state, scanning, onScan }: { state: KeypadState; scanning: boolean; onScan(): void }) {
@@ -37,6 +38,7 @@ export function CodeDisplay({ state, scanning, onScan }: { state: KeypadState; s
  */
 export function SaleKeypad({ onKey }: { onKey(key: string): void }) {
   const d = (k: string) => <PadKey key={k} label={k} onPress={() => onKey(k)} />
+  if (useTyping()) return null
   return (
     <div className="grid grid-cols-4 gap-2">
       {d('7')}
