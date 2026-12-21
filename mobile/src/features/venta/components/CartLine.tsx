@@ -46,9 +46,12 @@ export function CartLine({ item, highlight, onTap, onRemove }: {
 
   return (
     <li className="relative overflow-hidden">
-      <div className="absolute inset-0 flex items-center justify-end gap-2 bg-red-600 pr-5 font-semibold text-white">
-        <Trash2 size={20} /> Quitar
-      </div>
+      {/* La capa de quitar solo existe mientras se desliza: así nunca se ve detrás de la fila. */}
+      {dx < 0 && (
+        <div className="absolute inset-0 flex items-center justify-end gap-2 bg-red-600 pr-5 font-semibold text-white">
+          <Trash2 size={20} /> Quitar
+        </div>
+      )}
       <div
         role="button"
         tabIndex={0}
@@ -61,8 +64,14 @@ export function CartLine({ item, highlight, onTap, onRemove }: {
           setDx(0)
         }}
         onKeyDown={e => e.key === ' ' && onTap()}
-        style={{ transform: `translateX(${dx}px)`, touchAction: 'pan-y' }}
-        className={`relative flex items-center gap-3 px-4 py-3 ${dx === 0 ? 'transition-transform' : ''} ${highlight ? 'bg-ok-soft' : 'bg-surface'} active:bg-canvas`}
+        style={{
+          transform: `translateX(${dx}px)`,
+          touchAction: 'pan-y',
+          // El resaltado del último producto se pinta sobre el fondo sólido: en tema oscuro el verde es translúcido
+          // y sin esto se veía la capa roja de quitar detrás.
+          ...(highlight ? { backgroundImage: 'linear-gradient(var(--ok-soft), var(--ok-soft))' } : {}),
+        }}
+        className={`relative flex items-center gap-3 bg-surface px-4 py-3 ${dx === 0 ? 'transition-transform' : ''} active:bg-canvas`}
       >
         <div className="flex min-w-12 flex-col items-center rounded-xl bg-muted px-2 py-1">
           {weight && <Scale size={12} className="text-ink-3" />}
