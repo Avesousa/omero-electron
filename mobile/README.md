@@ -77,7 +77,7 @@ chip Apple; probá el lector en un iPhone real.
 ## Tema claro u oscuro
 
 La app sigue el tema del celular, o queda siempre clara u oscura si se elige en el login (arriba a la derecha) o en
-Menú > Apariencia. Los colores son los del sistema de diseño de Omero y están en `src/index.css` como nombres por
+Ajustes > Apariencia. Los colores son los del sistema de diseño de Omero y están en `src/index.css` como nombres por
 significado (`bg-surface`, `text-ink-2`, `ring-line`…): usá esos y no colores fijos como `bg-white` o `text-slate-500`.
 
 ## Estructura

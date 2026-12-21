@@ -21,7 +21,7 @@ export const outbox = createOutbox(
   },
 )
 
-/** Lo que falta subir, para mostrarlo en el Menú y en la barra de abajo. */
+/** Lo que falta subir, para mostrarlo en Ajustes y en la barra de abajo. */
 export const useOutboxStatus = create<OutboxSummary>(() => summarizeOutbox([], null))
 
 const refresh = (items: StoredItem[]) =>

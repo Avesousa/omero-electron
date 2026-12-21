@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { Calculator, List, Menu, Wallet } from 'lucide-react'
+import { Calculator, List, Settings, Wallet } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { tap } from '../native/haptics'
 import { useOutboxStatus } from '../outbox'
@@ -9,13 +9,13 @@ const TABS = [
   { to: '/vender', label: 'Vender', icon: Calculator },
   { to: '/productos', label: 'Productos', icon: List },
   { to: '/caja', label: 'Caja', icon: Wallet },
-  { to: '/menu', label: 'Menú', icon: Menu },
+  { to: '/menu', label: 'Ajustes', icon: Settings },
 ]
 
 export function AppShell() {
   const rejected = useOutboxStatus(s => s.rejected.length)
   const pending = useOutboxStatus(s => s.pending)
-  // Punto en Menú: rojo si el servidor rechazó algo, ámbar si hay movimientos esperando conexión.
+  // Punto en Ajustes: rojo si el servidor rechazó algo, ámbar si hay movimientos esperando conexión.
   const dot = rejected > 0 ? 'bg-red-600' : pending > 0 ? 'bg-amber-500' : null
   return (
     <div className="flex h-full flex-col">

@@ -7,6 +7,7 @@ import { logout, useSession } from '../state/session'
 import { Button } from '../ui/Button'
 import { ThemeSwitch } from '../ui/ThemeSwitch'
 import { toast } from '../ui/Toast'
+import { AboutOmero } from './AboutOmero'
 import { PendingUploads } from './PendingUploads'
 import { Sheet } from './venta/components/Sheet'
 
@@ -32,6 +33,7 @@ export function MenuScreen() {
   }
   return (
     <div className="flex flex-col gap-4 p-4">
+      <h1 className="px-1 pt-1 text-2xl font-bold">Ajustes</h1>
       <div className="rounded-2xl bg-surface p-4 ring-1 ring-line">
         <p className="font-semibold">{user?.name}</p>
         <p className="text-sm text-ink-3">{user?.email}</p>
@@ -58,6 +60,7 @@ export function MenuScreen() {
       <Button variant="ghost" big onClick={() => void askLogout()} className="flex items-center justify-center gap-2">
         <LogOut size={20} /> Cerrar sesión en esta caja
       </Button>
+      <AboutOmero />
       {confirmLogout && (
         <Sheet title="Hay movimientos sin subir" onClose={() => setConfirmLogout(false)}>
           <p className="mb-4 text-sm text-ink-2">
