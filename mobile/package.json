@@ -14,7 +14,11 @@
     "check": "npm run typecheck && npm test",
     "cap:sync": "npm run build && cap sync android",
     "android:open": "cap open android",
-    "apk:beta": "bash scripts/build-apk.sh"
+    "apk:beta": "bash scripts/build-apk.sh",
+    "apk:prueba": "bash scripts/build-apk.sh",
+    "apk:clave": "bash scripts/crear-clave-prueba.sh",
+    "ios:archivo": "bash scripts/build-ios.sh archivo",
+    "ios:testflight": "bash scripts/build-ios.sh testflight"
   },
   "dependencies": {
     "@capacitor-mlkit/barcode-scanning": "^8.2.2",

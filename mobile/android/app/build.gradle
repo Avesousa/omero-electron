@@ -7,14 +7,23 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// Firma de los APK de prueba. Los datos vienen de android/keystore.properties (no se sube; ver
+// keystore.properties.example) y las contraseñas de variables de entorno que pone scripts/build-apk.sh.
+def keystoreProps = new Properties()
+def keystorePropsFile = rootProject.file('keystore.properties')
+if (keystorePropsFile.exists()) keystorePropsFile.withInputStream { keystoreProps.load(it) }
+def keystorePath = System.getenv('OMERO_KEYSTORE_FILE') ?: keystoreProps.getProperty('storeFile')
+def hasReleaseSigning = keystorePath && System.getenv('OMERO_KEYSTORE_PASSWORD')
+
 android {
     namespace = "ar.omero.caja"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "ar.omero.caja"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // El script pasa -PomeroVersionCode y -PomeroVersionName para que cada APK de prueba actualice al anterior.
+        versionCode((project.findProperty('omeroVersionCode') ?: '1') as Integer)
+        versionName(project.findProperty('omeroVersionName') ?: '1.0')
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,9 +31,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(keystorePath)
+                storePassword System.getenv('OMERO_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('OMERO_KEY_ALIAS') ?: keystoreProps.getProperty('keyAlias', 'omero-caja')
+                keyPassword System.getenv('OMERO_KEY_PASSWORD') ?: System.getenv('OMERO_KEYSTORE_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
-            minifyEnabled true
+            if (hasReleaseSigning) signingConfig signingConfigs.release
+            // Sin achicar el código mientras la app está en prueba: así un plugin no se rompe por las reglas de ProGuard.
+            minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
