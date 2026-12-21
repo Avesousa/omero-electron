@@ -3,6 +3,7 @@ dist
 release
 .env
 .env.local
+.env.ios
 android/app/build
 android/build
 android/.gradle
@@ -11,3 +12,5 @@ android/app/release
 *.keystore
 *.jks
 tsconfig.tsbuildinfo
+android/keystore.properties
+ios/App/build

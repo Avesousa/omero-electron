@@ -20,15 +20,44 @@ npm run dev               # en el navegador (sin escáner ni huella)
 npm run check             # tipos + tests
 ```
 
-## APK de prueba (beta)
+## Versiones de prueba para mandar a los probadores
+
+Nada de esto publica en Play Store ni en el App Store, y no usa GitHub Actions. Antes, en `mobile/.env`
+(copiado de `.env.example`), `VITE_API_URL` tiene que apuntar al backend de beta en https.
+
+### Android (APK)
 
 ```bash
-npm run apk:beta          # → release/omero-caja-beta.apk
+npm run apk:clave         # una sola vez: crea la clave de prueba en ~/.omero/ (fuera del repo)
+npm run apk:prueba        # → release/omero-caja-<versión>-<build>.apk (y release/omero-caja-prueba.apk, el último)
 ```
 
-Necesita Node 24+, JDK 21 y el Android SDK (Android Studio). No usa GitHub Actions ni publica en Play Store.
+Desde la raíz de omero-electron también: `npm run mobile:apk`.
 
-El backend tiene que aceptar el origen de la app: en Railway (beta) sumá `https://localhost` a `CORS_ALLOWED_ORIGINS`.
+- Necesita Node 24+, JDK 21 y el Android SDK (Android Studio).
+- Firma con la clave de prueba, así cada APK nuevo se instala encima del anterior sin perder datos. La contraseña
+  te la pide al armar (o la toma de `OMERO_KEYSTORE_PASSWORD`). Guardá una copia de la clave: si se pierde, los
+  probadores tienen que desinstalar para poner la nueva.
+- Sin clave también arma, con la firma de depuración de tu máquina, y avisa.
+- El APK se manda por WhatsApp, Drive o mail. El celular pide una vez permiso para "instalar apps desconocidas".
+
+### iPhone (TestFlight)
+
+```bash
+cp .env.ios.example .env.ios   # y completá APPLE_TEAM_ID
+npm run ios:archivo            # arma ios/App/build/OmeroCaja.xcarchive, sin subir nada
+npm run ios:testflight         # arma y sube el build a App Store Connect
+```
+
+Desde la raíz de omero-electron también: `npm run mobile:ios`.
+
+- Solo en una Mac con Xcode (con tu cuenta de Apple Developer en Xcode > Settings > Accounts) y CocoaPods.
+- Una vez: crear la app "Omero Caja" en App Store Connect con el bundle `ar.omero.caja`.
+- Cada build de TestFlight dura 90 días. Los probadores internos lo ven al rato; para externos, el primer build pasa
+  una revisión corta de Apple.
+
+El backend tiene que aceptar el origen de la app: en Railway (beta) sumá `https://localhost` (Android) y
+`capacitor://localhost` (iPhone) a `CORS_ALLOWED_ORIGINS`.
 
 ## iPhone (base preparada, sin publicar)
 
