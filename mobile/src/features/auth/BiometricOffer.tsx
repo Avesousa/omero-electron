@@ -25,9 +25,9 @@ export function BiometricOffer() {
   }
   return (
     <div className="fixed inset-0 z-40 flex items-end bg-black/40">
-      <div className="safe-bottom w-full rounded-t-3xl bg-white p-6">
+      <div className="safe-bottom w-full rounded-t-3xl bg-surface p-6">
         <h2 className="text-xl font-bold">¿Entrar con {label}?</h2>
-        <p className="mt-2 text-slate-600">La próxima vez que abras la app, entrás sin escribir la contraseña.</p>
+        <p className="mt-2 text-ink-2">La próxima vez que abras la app, entrás sin escribir la contraseña.</p>
         <div className="mt-6 flex flex-col gap-3">
           <Button big onClick={() => void answer(true)}>
             Sí, usar {label}

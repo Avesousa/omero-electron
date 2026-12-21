@@ -132,12 +132,12 @@ export function SaleScreen() {
   }
 
   return (
-    <div className="flex h-full flex-col bg-slate-100">
+    <div className="flex h-full flex-col bg-muted">
       <section className="min-h-0 flex-1 overflow-y-auto" aria-label="Carrito">
         <CartList items={items} onTap={openLine} onRemove={removeLine} />
       </section>
 
-      <section className="space-y-2 rounded-t-3xl bg-white p-3 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]">
+      <section className="space-y-2 rounded-t-3xl bg-surface p-3 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]">
         <CodeDisplay state={keypad} scanning={scanning} onScan={() => void scanCamera()} />
         <SaleKeypad onKey={press} />
         <Button big className="w-full text-xl" disabled={!items.length} onClick={() => navigate('/cobrar')}>

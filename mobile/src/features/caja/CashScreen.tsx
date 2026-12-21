@@ -59,13 +59,13 @@ export function CashScreen() {
   }
 
   if (availability === 'loading' && !ready) {
-    return <p className="p-6 text-center text-slate-500">Cargando la caja…</p>
+    return <p className="p-6 text-center text-ink-3">Cargando la caja…</p>
   }
 
   const header = (
     <div className="flex items-center justify-between">
       <h1 className="text-2xl font-bold">Caja</h1>
-      <button type="button" aria-label="Actualizar" onClick={refresh} className="p-2 text-slate-500 active:text-ink">
+      <button type="button" aria-label="Actualizar" onClick={refresh} className="p-2 text-ink-3 active:text-ink">
         <RefreshCw size={22} />
       </button>
     </div>
@@ -106,12 +106,12 @@ export function CashScreen() {
       )}
 
       {pendingClosing && (
-        <Card className="ring-2 ring-amber-300">
+        <Card className="ring-2 ring-warn/40">
           <div className="flex flex-col gap-3">
             <div>
-              <div className="text-sm font-semibold uppercase text-amber-700">En cierre</div>
+              <div className="text-sm font-semibold uppercase text-warn">En cierre</div>
               <div className="text-lg font-bold">Cierre pendiente de la caja de {cashSessionLabel(pendingClosing)}</div>
-              <p className="text-sm text-slate-600">Terminá de contar y confirmá el cierre.</p>
+              <p className="text-sm text-ink-2">Terminá de contar y confirmá el cierre.</p>
             </div>
             {canClose && (
               <Button big onClick={() => setWizardOpen(true)}>
@@ -151,7 +151,7 @@ function OpenSession({ busy, canClose, onClose }: { busy: boolean; canClose: boo
       <Card>
         <div className="text-sm font-semibold uppercase text-brand">Abierta</div>
         <div className="text-lg font-bold">Caja de {cashSessionLabel(open)}</div>
-        <div className="text-sm text-slate-500">Abierta {sinceLabel(open.openedAt)}</div>
+        <div className="text-sm text-ink-3">Abierta {sinceLabel(open.openedAt)}</div>
       </Card>
       {openTooLong(open, config.openWarningHours) && (
         <Notice tone="warning">La caja está abierta hace mucho. Cerrala cuando termines el turno.</Notice>
@@ -167,7 +167,7 @@ function OpenSession({ busy, canClose, onClose }: { busy: boolean; canClose: boo
           </button>
         </Notice>
       ) : (
-        <p className="py-4 text-center text-slate-500">Cargando el resumen…</p>
+        <p className="py-4 text-center text-ink-3">Cargando el resumen…</p>
       )}
 
       {canClose && (

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { biometricAvailable, biometricLabel, verifyBiometric, type BiometricKind } from '../../native/biometric'
 import { enterWithSavedDevice, switchToPasswordLogin, useSession } from '../../state/session'
 import { Button } from '../../ui/Button'
+import { AuthLayout } from './AuthLayout'
 
 /** Al abrir la app con la huella activada: se pide apenas aparece la pantalla. */
 export function LockScreen() {
@@ -27,14 +28,17 @@ export function LockScreen() {
 
   const Icon = kind === 'face' ? ScanFace : Fingerprint
   return (
-    <div className="flex min-h-full flex-col items-center justify-center gap-6 px-6 py-10 text-center">
-      <Icon size={72} className="text-brand" />
-      <div>
-        <h1 className="text-2xl font-bold">Omero Caja</h1>
-        {user && <p className="mt-1 text-slate-600">{user.name}</p>}
-      </div>
-      {failed && <p className="text-sm text-slate-600">No se pudo verificar. Probá de nuevo o elegí otra forma.</p>}
-      <div className="flex w-full flex-col gap-3">
+    <AuthLayout
+      title="Omero Caja"
+      subtitle={user?.name}
+      icon={
+        <span className="flex size-20 items-center justify-center rounded-full bg-brand-soft text-brand">
+          <Icon size={44} />
+        </span>
+      }
+    >
+      {failed && <p className="mb-4 text-center text-sm text-ink-2">No se pudo verificar. Probá de nuevo o elegí otra forma.</p>}
+      <div className="flex flex-col gap-3">
         <Button big disabled={busy} onClick={() => void unlock()}>
           Entrar con {biometricLabel(kind)}
         </Button>
@@ -45,6 +49,6 @@ export function LockScreen() {
           Entrar con email y contraseña
         </Button>
       </div>
-    </div>
+    </AuthLayout>
   )
 }

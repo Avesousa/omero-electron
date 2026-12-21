@@ -62,16 +62,16 @@ export function CartLine({ item, highlight, onTap, onRemove }: {
         }}
         onKeyDown={e => e.key === ' ' && onTap()}
         style={{ transform: `translateX(${dx}px)`, touchAction: 'pan-y' }}
-        className={`relative flex items-center gap-3 px-4 py-3 ${dx === 0 ? 'transition-transform' : ''} ${highlight ? 'bg-green-50' : 'bg-white'} active:bg-slate-50`}
+        className={`relative flex items-center gap-3 px-4 py-3 ${dx === 0 ? 'transition-transform' : ''} ${highlight ? 'bg-ok-soft' : 'bg-surface'} active:bg-canvas`}
       >
-        <div className="flex min-w-12 flex-col items-center rounded-xl bg-slate-100 px-2 py-1">
-          {weight && <Scale size={12} className="text-slate-500" />}
+        <div className="flex min-w-12 flex-col items-center rounded-xl bg-muted px-2 py-1">
+          {weight && <Scale size={12} className="text-ink-3" />}
           <span className="text-base font-bold tabular-nums">{lineQuantityLabel(item).replace(' kg', '')}</span>
-          {weight && <span className="text-[10px] font-medium text-slate-500">kg</span>}
+          {weight && <span className="text-[10px] font-medium text-ink-3">kg</span>}
         </div>
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">{item.name}</p>
-          <p className="text-sm text-slate-500 tabular-nums">
+          <p className="text-sm text-ink-3 tabular-nums">
             {formatMoney(item.price)} {weight ? '/kg' : 'c/u'}
           </p>
           {item.promotionName && (
@@ -82,7 +82,7 @@ export function CartLine({ item, highlight, onTap, onRemove }: {
           )}
         </div>
         <div className="text-right">
-          {savings > 0 && <p className="text-xs text-slate-400 line-through tabular-nums">{formatMoney(item.total + savings)}</p>}
+          {savings > 0 && <p className="text-xs text-ink-4 line-through tabular-nums">{formatMoney(item.total + savings)}</p>}
           <p className="text-lg font-bold tabular-nums">{formatMoney(item.total)}</p>
         </div>
       </div>

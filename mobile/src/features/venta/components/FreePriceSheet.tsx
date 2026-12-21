@@ -25,9 +25,9 @@ export function FreePriceSheet({ onConfirm, onClose }: { onConfirm(amount: numbe
 
   return (
     <Sheet title="Precio libre" subtitle="Ingresá el importe del producto" onClose={onClose}>
-      <div className="mb-3 rounded-2xl bg-slate-100 px-4 py-3 text-right">
+      <div className="mb-3 rounded-2xl bg-muted px-4 py-3 text-right">
         <p className="text-4xl font-bold tabular-nums">{value ? formatMoney(value) : formatMoney(0)}</p>
-        <p className="text-sm text-slate-500 tabular-nums">{input ? input.replace('.', ',') : ' '}</p>
+        <p className="text-sm text-ink-3 tabular-nums">{input ? input.replace('.', ',') : ' '}</p>
       </div>
       <NumberPad onKey={key} extra="." />
       <Button big className="mt-3 w-full" disabled={!value} onClick={() => value && onConfirm(value)}>

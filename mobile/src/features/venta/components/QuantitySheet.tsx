@@ -52,8 +52,8 @@ export function QuantitySheet({ title, subtitle, unitPrice, initial, confirmLabe
     <Sheet title={title} subtitle={subtitle} onClose={onClose}>
       <div className="mb-3 flex items-center gap-3">
         <StepButton label="Uno menos" onPress={() => step(-1)} icon={<Minus size={24} />} />
-        <div className="flex-1 rounded-2xl bg-slate-100 py-2 text-center">
-          <p className={`text-4xl font-bold tabular-nums ${fresh ? 'text-slate-400' : ''}`}>{input || '0'}</p>
+        <div className="flex-1 rounded-2xl bg-muted py-2 text-center">
+          <p className={`text-4xl font-bold tabular-nums ${fresh ? 'text-ink-4' : ''}`}>{input || '0'}</p>
           <p className="text-sm font-semibold text-brand tabular-nums">{formatMoney(lineTotal(quantity ?? 0, unitPrice))}</p>
         </div>
         <StepButton label="Uno más" onPress={() => step(1)} icon={<Plus size={24} />} />
@@ -64,7 +64,7 @@ export function QuantitySheet({ title, subtitle, unitPrice, initial, confirmLabe
           <Button
             variant="secondary"
             big
-            className="text-red-600"
+            className="text-danger"
             onClick={() => {
               onRemove()
               onClose()
@@ -87,7 +87,7 @@ function StepButton({ label, icon, onPress }: { label: string; icon: React.React
       type="button"
       aria-label={label}
       onClick={onPress}
-      className="flex size-14 items-center justify-center rounded-2xl bg-slate-200 text-slate-700 active:scale-95 active:bg-slate-300"
+      className="flex size-14 items-center justify-center rounded-2xl bg-muted-strong text-ink-soft active:scale-95 active:bg-muted-stronger"
     >
       {icon}
     </button>

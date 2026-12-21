@@ -40,10 +40,10 @@ export function ProductsScreen() {
   }
 
   return (
-    <div className="flex h-full flex-col bg-slate-100">
-      <header className="flex items-center gap-2 bg-white p-3 shadow-sm">
-        <label className="flex min-h-12 flex-1 items-center gap-2 rounded-2xl bg-slate-100 px-3 focus-within:ring-2 focus-within:ring-brand/30">
-          <Search size={20} className="shrink-0 text-slate-400" />
+    <div className="flex h-full flex-col bg-muted">
+      <header className="flex items-center gap-2 bg-surface p-3 shadow-sm">
+        <label className="flex min-h-12 flex-1 items-center gap-2 rounded-2xl bg-muted px-3 focus-within:ring-2 focus-within:ring-brand/30">
+          <Search size={20} className="shrink-0 text-ink-4" />
           <input
             type="search"
             inputMode="search"
@@ -55,7 +55,7 @@ export function ProductsScreen() {
             className="min-w-0 flex-1 bg-transparent text-base outline-none"
           />
           {query && (
-            <button type="button" aria-label="Borrar búsqueda" onClick={() => setQuery('')} className="text-slate-400">
+            <button type="button" aria-label="Borrar búsqueda" onClick={() => setQuery('')} className="text-ink-4">
               <X size={20} />
             </button>
           )}
@@ -65,7 +65,7 @@ export function ProductsScreen() {
           aria-label="Actualizar productos"
           disabled={refreshing}
           onClick={() => void refresh()}
-          className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-600 active:bg-slate-200 disabled:opacity-60"
+          className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-muted text-ink-2 active:bg-muted-strong disabled:opacity-60"
         >
           <RefreshCw size={22} className={refreshing ? 'animate-spin' : ''} />
         </button>
@@ -81,11 +81,11 @@ export function ProductsScreen() {
           <Empty title="Sin resultados" text={`No hay productos con “${deferred}”.`} />
         ) : (
           <>
-            <p className="px-4 py-2 text-xs text-slate-500">
+            <p className="px-4 py-2 text-xs text-ink-3">
               {results.length === LIMIT ? `Primeros ${LIMIT} de ${products.length}. Escribí para afinar.` : `${results.length} productos`}
               {' · '}Mantené apretado para agregar varios
             </p>
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-line-soft">
               {results.map(p => (
                 <ProductRow key={p.id} product={p} onAdd={onAdd} onAddMany={onAddMany} />
               ))}
@@ -101,7 +101,7 @@ export function ProductsScreen() {
             tap()
             navigate('/vender')
           }}
-          className="m-3 flex min-h-14 items-center gap-3 rounded-2xl bg-ink px-4 text-white shadow-lg active:scale-[0.98]"
+          className="m-3 flex min-h-14 items-center gap-3 rounded-2xl bg-inverse px-4 text-on-inverse shadow-lg active:scale-[0.98]"
         >
           <ShoppingCart size={22} />
           <span className="flex-1 text-left font-semibold">
@@ -130,8 +130,8 @@ export function ProductsScreen() {
 function Empty({ title, text }: { title: string; text: string }) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-1 p-8 text-center">
-      <p className="text-lg font-semibold text-slate-600">{title}</p>
-      <p className="text-sm text-slate-500">{text}</p>
+      <p className="text-lg font-semibold text-ink-2">{title}</p>
+      <p className="text-sm text-ink-3">{text}</p>
     </div>
   )
 }

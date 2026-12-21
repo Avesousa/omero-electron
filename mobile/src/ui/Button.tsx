@@ -22,8 +22,8 @@ export function Button({
         'rounded-2xl font-semibold transition active:scale-[0.97] disabled:opacity-40',
         big ? 'min-h-14 px-5 text-lg' : 'min-h-11 px-4',
         variant === 'primary' && 'bg-brand text-white active:bg-brand-dark',
-        variant === 'secondary' && 'bg-white text-ink ring-1 ring-slate-200 active:bg-slate-100',
-        variant === 'ghost' && 'text-slate-600 active:bg-slate-100',
+        variant === 'secondary' && 'bg-surface text-ink ring-1 ring-line active:bg-muted',
+        variant === 'ghost' && 'text-ink-2 active:bg-muted',
         variant === 'danger' && 'bg-red-600 text-white active:bg-red-700',
         className,
       )}

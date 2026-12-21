@@ -16,21 +16,21 @@ export const ProductRow = memo(function ProductRow({ product, onAdd, onAddMany }
   const qp = toQuantityProduct(product)
   const out = product.stock <= 0
   return (
-    <li className="flex items-stretch bg-white">
+    <li className="flex items-stretch bg-surface">
       <div
         role="button"
         tabIndex={0}
         aria-label={`Agregar ${product.name}`}
         {...press}
         onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && onAdd(product)}
-        className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 active:bg-slate-100"
+        className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 active:bg-muted"
       >
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1 truncate font-semibold">
-            {needsWeightEntry(product) && <Scale size={14} className="shrink-0 text-slate-400" />}
+            {needsWeightEntry(product) && <Scale size={14} className="shrink-0 text-ink-4" />}
             <span className="truncate">{product.name}</span>
           </p>
-          <p className="truncate text-xs text-slate-500">
+          <p className="truncate text-xs text-ink-3">
             Cód. {product.code}
             {product.barcode && product.barcode !== product.code ? ` · ${product.barcode}` : ''}
           </p>
@@ -38,9 +38,9 @@ export const ProductRow = memo(function ProductRow({ product, onAdd, onAddMany }
         <div className="shrink-0 text-right">
           <p className="font-bold tabular-nums">
             {formatMoney(product.price)}
-            <span className="text-xs font-medium text-slate-400">{priceSuffix(qp)}</span>
+            <span className="text-xs font-medium text-ink-4">{priceSuffix(qp)}</span>
           </p>
-          <p className={`text-xs tabular-nums ${out ? 'font-semibold text-red-600' : 'text-slate-500'}`}>
+          <p className={`text-xs tabular-nums ${out ? 'font-semibold text-danger' : 'text-ink-3'}`}>
             {out ? 'Sin stock' : `Stock ${formatStock(qp, product.stock)}`}
           </p>
         </div>
@@ -49,7 +49,7 @@ export const ProductRow = memo(function ProductRow({ product, onAdd, onAddMany }
         type="button"
         aria-label={`Agregar varias unidades de ${product.name}`}
         onClick={() => onAddMany(product)}
-        className="flex w-14 shrink-0 items-center justify-center text-brand active:bg-green-50"
+        className="flex w-14 shrink-0 items-center justify-center text-brand active:bg-ok-soft"
       >
         <ListPlus size={24} />
       </button>

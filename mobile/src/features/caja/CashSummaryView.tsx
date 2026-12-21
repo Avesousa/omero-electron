@@ -30,7 +30,7 @@ export function CashSummaryView({ summary, blind }: { summary: CashSummary; blin
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-slate-500">
+      <p className="text-sm text-ink-3">
         Abierta desde {sinceLabel(summary.session.openedAt)}
         {concealed ? '' : ` · ${openingLabel(summary.openingAmount)}`}
       </p>
@@ -76,7 +76,7 @@ export function CashSummaryView({ summary, blind }: { summary: CashSummary; blin
             <Row key={k} label={GROUP_LABEL[k]} value={formatMoney(summary.expenses[k])} tone="danger" />
           ))}
           {expenseItems.length > 0 && (
-            <ul className="mt-1 border-t border-slate-100 pt-1">
+            <ul className="mt-1 border-t border-line-soft pt-1">
               {expenseItems.map(e => (
                 <li key={e.id}>
                   <Row label={e.description} value={formatMoney(e.amount)} tone="muted" />

@@ -29,9 +29,9 @@ export function displayInput(input: string): string {
 /** Importe grande que se está cargando con el teclado. */
 export function AmountDisplay({ label, input, placeholder, muted }: { label: string; input: string; placeholder?: string; muted?: boolean }) {
   return (
-    <div className="rounded-3xl bg-white px-4 py-5 text-center ring-1 ring-slate-200">
-      <div className="text-sm font-medium text-slate-500">{label}</div>
-      <div className={clsx('mt-1 text-4xl font-extrabold tabular-nums', muted || (!input && placeholder) ? 'text-slate-400' : 'text-ink')}>
+    <div className="rounded-3xl bg-surface px-4 py-5 text-center ring-1 ring-line">
+      <div className="text-sm font-medium text-ink-3">{label}</div>
+      <div className={clsx('mt-1 text-4xl font-extrabold tabular-nums', muted || (!input && placeholder) ? 'text-ink-4' : 'text-ink')}>
         {!input && placeholder ? placeholder : displayInput(input)}
       </div>
     </div>
@@ -54,7 +54,7 @@ export function Keypad({ onKey, disabled }: { onKey: (key: string) => void; disa
             tap()
             onKey(k)
           }}
-          className="flex min-h-14 items-center justify-center rounded-2xl bg-white text-2xl font-semibold ring-1 ring-slate-200 transition active:scale-[0.97] active:bg-slate-100 disabled:opacity-40"
+          className="flex min-h-14 items-center justify-center rounded-2xl bg-surface text-2xl font-semibold ring-1 ring-line transition active:scale-[0.97] active:bg-muted disabled:opacity-40"
         >
           {k === 'Backspace' ? <Delete size={26} /> : k === '.' ? decimalSeparator() : k}
         </button>
@@ -66,13 +66,13 @@ export function Keypad({ onKey, disabled }: { onKey: (key: string) => void; disa
 export function Row({ label, value, strong, tone }: { label: ReactNode; value: ReactNode; strong?: boolean; tone?: 'danger' | 'success' | 'muted' }) {
   return (
     <div className={clsx('flex items-baseline justify-between gap-4 py-1', strong ? 'text-lg font-bold' : 'text-base')}>
-      <span className={tone === 'muted' ? 'text-slate-500' : undefined}>{label}</span>
+      <span className={tone === 'muted' ? 'text-ink-3' : undefined}>{label}</span>
       <span
         className={clsx(
           'tabular-nums',
-          tone === 'danger' && 'text-red-600',
+          tone === 'danger' && 'text-danger',
           tone === 'success' && 'text-brand',
-          tone === 'muted' && 'text-slate-500',
+          tone === 'muted' && 'text-ink-3',
         )}
       >
         {value}
@@ -83,8 +83,8 @@ export function Row({ label, value, strong, tone }: { label: ReactNode; value: R
 
 export function Card({ title, children, className }: { title?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={clsx('rounded-2xl bg-white p-4 ring-1 ring-slate-200', className)}>
-      {title && <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">{title}</h3>}
+    <section className={clsx('rounded-2xl bg-surface p-4 ring-1 ring-line', className)}>
+      {title && <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-3">{title}</h3>}
       {children}
     </section>
   )
@@ -92,12 +92,12 @@ export function Card({ title, children, className }: { title?: ReactNode; childr
 
 export function Figure({ label, value, note, color }: { label: string; value: string; note?: string | null; color?: string }) {
   return (
-    <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-      <div className="text-sm font-medium text-slate-500">{label}</div>
+    <div className="rounded-2xl bg-surface p-4 ring-1 ring-line">
+      <div className="text-sm font-medium text-ink-3">{label}</div>
       <div className="mt-1 text-2xl font-extrabold tabular-nums" style={color ? { color } : undefined}>
         {value}
       </div>
-      {note && <div className="mt-1 text-sm text-slate-500">{note}</div>}
+      {note && <div className="mt-1 text-sm text-ink-3">{note}</div>}
     </div>
   )
 }
@@ -108,9 +108,9 @@ export function Notice({ children, tone = 'info' }: { children: ReactNode; tone?
       role={tone === 'error' ? 'alert' : 'status'}
       className={clsx(
         'rounded-xl p-3 text-sm',
-        tone === 'info' && 'bg-slate-100 text-slate-700',
-        tone === 'warning' && 'bg-amber-50 text-amber-800',
-        tone === 'error' && 'bg-red-50 text-red-700',
+        tone === 'info' && 'bg-muted text-ink-soft',
+        tone === 'warning' && 'bg-warn-soft text-warn',
+        tone === 'error' && 'bg-danger-soft text-danger',
       )}
     >
       {children}

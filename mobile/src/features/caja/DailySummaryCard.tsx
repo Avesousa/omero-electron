@@ -59,14 +59,14 @@ export function DailySummaryCard({ refreshKey }: { refreshKey?: unknown }) {
       title={
         <span className="flex items-center justify-between">
           Ventas de hoy
-          <button type="button" aria-label="Actualizar" onClick={() => void load()} className="p-1 text-slate-400 active:text-slate-600">
+          <button type="button" aria-label="Actualizar" onClick={() => void load()} className="p-1 text-ink-4 active:text-ink-2">
             <RefreshCw size={18} className={loading ? 'animate-spin' : undefined} />
           </button>
         </span>
       }
     >
       {error && <Notice tone={data ? 'warning' : 'error'}>{error}</Notice>}
-      {!s && loading && <p className="py-4 text-center text-slate-500">Cargando…</p>}
+      {!s && loading && <p className="py-4 text-center text-ink-3">Cargando…</p>}
       {s && (
         <div className="mt-2 flex flex-col gap-3">
           <div className="grid grid-cols-2 gap-3">
@@ -90,8 +90,8 @@ export function DailySummaryCard({ refreshKey }: { refreshKey?: unknown }) {
           </div>
           <Row label="Gastos del día" value={formatMoney(s.totalExpenses)} tone="danger" />
           {(issued > 0 || collected > 0) && (
-            <div className="border-t border-slate-100 pt-2">
-              <p className="text-xs text-slate-500">Crédito (referencia: no suma a lo cobrado)</p>
+            <div className="border-t border-line-soft pt-2">
+              <p className="text-xs text-ink-3">Crédito (referencia: no suma a lo cobrado)</p>
               <Row label="Fiado hoy" value={formatMoney(issued)} />
               <Row label="Cobros de crédito" value={collected > 0 ? `−${formatMoney(collected)}` : formatMoney(0)} />
             </div>

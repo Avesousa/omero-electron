@@ -8,13 +8,13 @@ export function CodeDisplay({ state, scanning, onScan }: { state: KeypadState; s
   return (
     <div className="flex gap-2">
       <div
-        className={`flex h-16 min-w-0 flex-1 flex-col justify-center rounded-2xl px-4 ${quantity ? 'bg-amber-50 ring-2 ring-amber-300' : 'bg-slate-100'}`}
+        className={`flex h-16 min-w-0 flex-1 flex-col justify-center rounded-2xl px-4 ${quantity ? 'bg-warn-soft ring-2 ring-warn/40' : 'bg-muted'}`}
         aria-live="polite"
       >
-        <span className="truncate text-xs font-medium text-slate-500">
+        <span className="truncate text-xs font-medium text-ink-3">
           {quantity ? `Cantidad de ${state.target?.name ?? ''} · + para confirmar` : 'Código'}
         </span>
-        <span className={`truncate text-right text-3xl font-bold tabular-nums ${state.input ? 'text-ink' : 'text-slate-300'}`}>
+        <span className={`truncate text-right text-3xl font-bold tabular-nums ${state.input ? 'text-ink' : 'text-ink-4'}`}>
           {quantity ? `× ${state.input || '1'}` : state.input || '—'}
         </span>
       </div>
@@ -23,7 +23,7 @@ export function CodeDisplay({ state, scanning, onScan }: { state: KeypadState; s
         onClick={onScan}
         disabled={scanning}
         aria-label="Escanear con la cámara"
-        className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-ink text-white active:scale-95 disabled:opacity-60"
+        className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-inverse text-on-inverse active:scale-95 disabled:opacity-60"
       >
         {scanning ? <Loader2 size={28} className="animate-spin" /> : <ScanBarcode size={30} />}
       </button>

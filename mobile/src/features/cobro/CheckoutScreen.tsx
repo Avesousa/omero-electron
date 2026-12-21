@@ -159,16 +159,16 @@ export function CheckoutScreen() {
   }
 
   return (
-    <div className="flex h-full flex-col bg-slate-50">
+    <div className="flex h-full flex-col bg-canvas">
       {/* Encabezado */}
-      <header className="flex items-center gap-1 border-b border-slate-200 bg-white px-2 py-2">
+      <header className="flex items-center gap-1 border-b border-line bg-surface px-2 py-2">
         <button
           type="button"
           onClick={() => {
             tap()
             goBack()
           }}
-          className="flex min-h-11 items-center gap-0.5 rounded-xl px-2 font-medium text-slate-600 active:bg-slate-100"
+          className="flex min-h-11 items-center gap-0.5 rounded-xl px-2 font-medium text-ink-2 active:bg-muted"
         >
           <ChevronLeft size={24} /> Volver
         </button>
@@ -178,13 +178,13 @@ export function CheckoutScreen() {
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-3">
         {/* Total */}
         <section className="pt-4 text-center">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">Total</p>
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-ink-3">Total</p>
           <p className="text-5xl font-extrabold tabular-nums">{formatMoney(total)}</p>
           <p className="mt-1 h-7 text-lg font-semibold tabular-nums">
             {change > 0 ? (
               <span className="text-brand">Vuelto {formatMoney(change)}</span>
             ) : stillDue > 0 && stillDue < total ? (
-              <span className="text-amber-600">Falta {formatMoney(stillDue)}</span>
+              <span className="text-warn">Falta {formatMoney(stillDue)}</span>
             ) : null}
           </p>
         </section>
@@ -236,7 +236,7 @@ export function CheckoutScreen() {
                 }}
                 className={clsx(
                   'flex min-h-16 flex-col items-start justify-center rounded-2xl px-4 py-2 text-left transition active:scale-[0.97]',
-                  selected ? 'ring-4 ring-offset-2 ring-offset-slate-50' : 'opacity-75',
+                  selected ? 'ring-4 ring-offset-2 ring-offset-canvas' : 'opacity-75',
                   disabled && 'opacity-30',
                 )}
                 style={{ backgroundColor: c.bg, color: c.text, ...(selected ? { ['--tw-ring-color' as string]: c.border } : {}) }}
@@ -254,14 +254,14 @@ export function CheckoutScreen() {
         {/* Importe */}
         {method && remaining > 0 && (
           <section className="mt-4">
-            <div className="flex items-baseline justify-between rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200">
-              <span className="text-sm font-medium text-slate-500">{isCash ? 'Te dan' : `Con ${method.name}`}</span>
-              <span className={clsx('text-3xl font-bold tabular-nums', !input && 'text-slate-300')}>
+            <div className="flex items-baseline justify-between rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+              <span className="text-sm font-medium text-ink-3">{isCash ? 'Te dan' : `Con ${method.name}`}</span>
+              <span className={clsx('text-3xl font-bold tabular-nums', !input && 'text-ink-4')}>
                 {input ? `$ ${input}` : formatMoney(isCash ? remaining : 0)}
               </span>
             </div>
             {overLimit && (
-              <p className="mt-1 text-center text-sm font-medium text-red-600">
+              <p className="mt-1 text-center text-sm font-medium text-danger">
                 No puede superar lo que falta ({formatMoney(remaining)}).
               </p>
             )}
@@ -275,7 +275,7 @@ export function CheckoutScreen() {
                     tap()
                     setInput(amountToKeypad(v))
                   }}
-                  className="min-h-11 shrink-0 rounded-xl bg-slate-200 px-4 text-sm font-semibold text-ink active:bg-slate-300"
+                  className="min-h-11 shrink-0 rounded-xl bg-muted-strong px-4 text-sm font-semibold text-ink active:bg-muted-stronger"
                 >
                   {i === 0 ? `Justo ${formatMoney(v)}` : formatMoney(v)}
                 </button>
@@ -290,7 +290,7 @@ export function CheckoutScreen() {
       </div>
 
       {/* Acción principal */}
-      <footer className="safe-bottom border-t border-slate-200 bg-white p-3">
+      <footer className="safe-bottom border-t border-line bg-surface p-3">
         <Button
           big
           className="w-full"

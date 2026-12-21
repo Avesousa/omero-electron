@@ -133,32 +133,32 @@ export function ClosingWizard({ session, config, onExit, onDone }: Props) {
   const last = state?.step === 'confirm' || state?.step === 'difference'
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-slate-50" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
-      <header className="flex shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-2 py-2">
-        <button type="button" aria-label="Atrás" onClick={onBack} disabled={submitting} className="p-2 text-slate-600 active:text-ink">
+    <div className="fixed inset-0 z-40 flex flex-col bg-canvas" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+      <header className="flex shrink-0 items-center gap-2 border-b border-line bg-surface px-2 py-2">
+        <button type="button" aria-label="Atrás" onClick={onBack} disabled={submitting} className="p-2 text-ink-2 active:text-ink">
           <ArrowLeft size={24} />
         </button>
         <div className="min-w-0 flex-1">
           <div className="truncate font-bold">{state ? STEP_TITLES[state.step] : 'Cierre de caja'}</div>
-          <div className="truncate text-xs text-slate-500">Cierre de {cashSessionLabel(session)}</div>
+          <div className="truncate text-xs text-ink-3">Cierre de {cashSessionLabel(session)}</div>
         </div>
-        <button type="button" aria-label="Salir del cierre" onClick={onExit} disabled={submitting} className="p-2 text-slate-600 active:text-ink">
+        <button type="button" aria-label="Salir del cierre" onClick={onExit} disabled={submitting} className="p-2 text-ink-2 active:text-ink">
           <X size={24} />
         </button>
       </header>
-      <ol className="flex shrink-0 gap-1 bg-white px-4 pb-2" aria-label="Pasos del cierre">
+      <ol className="flex shrink-0 gap-1 bg-surface px-4 pb-2" aria-label="Pasos del cierre">
         {WIZARD_STEPS.map((step, i) => (
           <li
             key={step}
             aria-current={i === stepIndex ? 'step' : undefined}
-            className={clsx('h-1.5 flex-1 rounded-full', i < stepIndex ? 'bg-brand' : i === stepIndex ? 'bg-brand/60' : 'bg-slate-200')}
+            className={clsx('h-1.5 flex-1 rounded-full', i < stepIndex ? 'bg-brand' : i === stepIndex ? 'bg-brand/60' : 'bg-muted-strong')}
           />
         ))}
       </ol>
 
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto p-4">
         {!state || !preview ? (
-          <p className="py-10 text-center text-slate-500">Cargando…</p>
+          <p className="py-10 text-center text-ink-3">Cargando…</p>
         ) : (
           <StepBody
             key={state.step}
@@ -182,7 +182,7 @@ export function ClosingWizard({ session, config, onExit, onDone }: Props) {
       </div>
 
       {state && preview && state.step !== 'expenses' && state.step !== 'purchases' && (
-        <footer className="safe-bottom shrink-0 border-t border-slate-200 bg-white p-3">
+        <footer className="safe-bottom shrink-0 border-t border-line bg-surface p-3">
           <Button big className="w-full" variant={state.step === 'difference' ? 'danger' : 'primary'} disabled={submitting} onClick={() => onNext()}>
             {submitting ? 'Confirmando…' : last ? 'Confirmar cierre' : 'Siguiente'}
           </Button>
@@ -223,7 +223,7 @@ function StepBody(p: StepProps) {
           {state.countLocked ? (
             <Notice tone="warning">El efectivo contado ya no se puede cambiar porque viste la diferencia. Si está mal, lo corrige un administrador.</Notice>
           ) : (
-            <p className="text-center text-sm text-slate-500">Contá todo el efectivo que hay en el cajón en este momento.</p>
+            <p className="text-center text-sm text-ink-3">Contá todo el efectivo que hay en el cajón en este momento.</p>
           )}
           {errorBox}
           {!state.countLocked && <Keypad onKey={k => p.apply(setCounted(state, typeCashAmount(state.counted, k)))} />}
@@ -245,7 +245,7 @@ function StepBody(p: StepProps) {
             <Row label="Gastos al cierre en efectivo" value={`−${formatMoney(preview.closingExpensesCash)}`} />
             <Row label="Compras al cierre" value={`−${formatMoney(preview.closingPurchasesCash)}`} />
             <Row label="Retiros" value={`−${formatMoney(preview.withdrawalsTotal)}`} />
-            <div className="mt-2 border-t border-slate-100 pt-2">
+            <div className="mt-2 border-t border-line-soft pt-2">
               <Row strong label="Restante para la próxima caja" value={signedMoney(remaining)} tone={remaining < 0 ? 'danger' : undefined} />
             </div>
           </Card>
@@ -285,7 +285,7 @@ function StepBody(p: StepProps) {
             {preview.expected !== null ? (
               <Row strong label="Diferencia" value={differenceLabel(preview.difference)} tone={preview.difference < 0 ? 'danger' : preview.difference > 0 ? 'success' : undefined} />
             ) : (
-              <p className="text-sm text-slate-500">La diferencia la calcula el servidor al registrar el cierre.</p>
+              <p className="text-sm text-ink-3">La diferencia la calcula el servidor al registrar el cierre.</p>
             )}
             <Row strong label="Restante" value={signedMoney(preview.remaining)} />
           </Card>
@@ -297,7 +297,7 @@ function StepBody(p: StepProps) {
     case 'difference':
       return (
         <div className="flex flex-col gap-4 text-center">
-          <div className="text-3xl font-extrabold text-red-600">Hay una diferencia de {formatMoney(Math.abs(preview.difference))}</div>
+          <div className="text-3xl font-extrabold text-danger">Hay una diferencia de {formatMoney(Math.abs(preview.difference))}</div>
           <p className="text-lg">
             {differenceLabel(preview.difference)}. Confirmá que está bien: el cierre queda pendiente de revisión por un administrador.
           </p>
@@ -339,7 +339,7 @@ function LinesStep(p: StepProps & { list: 'expenses' | 'purchases'; concealed: b
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-slate-500">
+      <p className="text-sm text-ink-3">
         {isExpense
           ? 'Gastos que pagás ahora con plata de la caja (o con otro medio). Si no hay, seguí.'
           : 'Compras que pagás ahora con plata de la caja. Si no hay, seguí.'}
@@ -362,7 +362,7 @@ function LinesStep(p: StepProps & { list: 'expenses' | 'purchases'; concealed: b
                 <button
                   type="button"
                   aria-label={`Quitar ${l.description}`}
-                  className="p-2 text-slate-400 active:text-red-600"
+                  className="p-2 text-ink-4 active:text-danger"
                   onClick={() => p.setState(removeLine(state, list, l.id))}
                 >
                   <X size={20} />
@@ -383,7 +383,7 @@ function LinesStep(p: StepProps & { list: 'expenses' | 'purchases'; concealed: b
               onClick={() => setMethod(i)}
               className={clsx(
                 'min-h-11 rounded-full px-4 text-sm font-semibold ring-1',
-                i === method ? 'bg-brand text-white ring-brand' : 'bg-white text-ink ring-slate-200',
+                i === method ? 'bg-brand text-white ring-brand' : 'bg-surface text-ink ring-line',
               )}
             >
               {m.name}
@@ -411,7 +411,7 @@ function WithdrawalsStep(p: StepProps & { concealed: boolean; remaining: number 
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-slate-500">Tocá cada retiro y escribí lo que sacás de la caja. Lo que no retires queda para la próxima caja.</p>
+      <p className="text-sm text-ink-3">Tocá cada retiro y escribí lo que sacás de la caja. Lo que no retires queda para la próxima caja.</p>
       <ul className="flex flex-col gap-2">
         {rows.map((r, i) => {
           const value = state.withdrawals[r.key]?.input ?? ''
@@ -422,13 +422,13 @@ function WithdrawalsStep(p: StepProps & { concealed: boolean; remaining: number 
                 aria-pressed={i === index}
                 onClick={() => setSelected(i)}
                 className={clsx(
-                  'flex w-full items-center justify-between gap-3 rounded-2xl bg-white p-4 text-left ring-1',
-                  i === index ? 'ring-2 ring-brand' : 'ring-slate-200',
+                  'flex w-full items-center justify-between gap-3 rounded-2xl bg-surface p-4 text-left ring-1',
+                  i === index ? 'ring-2 ring-brand' : 'ring-line',
                 )}
               >
                 <div>
                   <div className="font-semibold">{r.name}</div>
-                  {r.suggested !== null && !p.concealed && <div className="text-sm text-slate-500">Sugerido: {formatMoney(r.suggested)}</div>}
+                  {r.suggested !== null && !p.concealed && <div className="text-sm text-ink-3">Sugerido: {formatMoney(r.suggested)}</div>}
                 </div>
                 <div className="text-2xl font-extrabold tabular-nums">{value ? formatMoney(parseCashAmount(value) ?? 0) : '$ —'}</div>
               </button>
@@ -453,7 +453,7 @@ function Done({ result, onDone }: { result: { confirmed: ConfirmedClosing; expec
   const closing = confirmed.response.closing
   const difference = closing ? closing.difference : result.expected === null ? null : result.difference
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-slate-50 p-4" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 1rem)' }}>
+    <div className="fixed inset-0 z-40 flex flex-col bg-canvas p-4" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 1rem)' }}>
       <div className="flex flex-1 flex-col justify-center gap-4 text-center">
         <div className="text-3xl font-extrabold text-brand">Caja cerrada</div>
         <Card>

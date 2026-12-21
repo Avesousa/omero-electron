@@ -54,7 +54,7 @@ export function OpenCashFlow({ suggested, pendingClosing, busy, offline }: Props
     <div className="flex flex-col gap-4">
       <div>
         <h1 className="text-2xl font-bold">Abrir caja</h1>
-        <p className="text-slate-600">Contá el efectivo con el que arrancás.</p>
+        <p className="text-ink-2">Contá el efectivo con el que arrancás.</p>
       </div>
       <AmountDisplay
         label="Fondo inicial"
@@ -62,7 +62,7 @@ export function OpenCashFlow({ suggested, pendingClosing, busy, offline }: Props
         placeholder={proposed !== null ? formatMoney(proposed) : 'A definir'}
         muted={!input}
       />
-      <p className="text-center text-sm text-slate-500">{hint(input, suggested, pendingClosing)}</p>
+      <p className="text-center text-sm text-ink-3">{hint(input, suggested, pendingClosing)}</p>
       {offline && <Notice tone="warning">Sin conexión: la caja se abre en el celular y se sube sola cuando vuelva la señal.</Notice>}
       {error && <Notice tone="error">{error}</Notice>}
       <Keypad onKey={k => setInput(v => typeCashAmount(v, k))} disabled={busy} />

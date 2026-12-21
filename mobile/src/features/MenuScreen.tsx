@@ -5,6 +5,7 @@ import { outbox, useOutboxStatus } from '../outbox'
 import { refreshCatalog, useCatalog } from '../state/catalog'
 import { logout, useSession } from '../state/session'
 import { Button } from '../ui/Button'
+import { ThemeSwitch } from '../ui/ThemeSwitch'
 import { toast } from '../ui/Toast'
 import { PendingUploads } from './PendingUploads'
 import { Sheet } from './venta/components/Sheet'
@@ -31,11 +32,15 @@ export function MenuScreen() {
   }
   return (
     <div className="flex flex-col gap-4 p-4">
-      <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+      <div className="rounded-2xl bg-surface p-4 ring-1 ring-line">
         <p className="font-semibold">{user?.name}</p>
-        <p className="text-sm text-slate-500">{user?.email}</p>
+        <p className="text-sm text-ink-3">{user?.email}</p>
       </div>
       <PendingUploads />
+      <div className="rounded-2xl bg-surface p-4 ring-1 ring-line">
+        <p className="mb-3 text-sm font-medium text-ink-2">Apariencia</p>
+        <ThemeSwitch />
+      </div>
       <Button
         variant="secondary"
         big
@@ -55,7 +60,7 @@ export function MenuScreen() {
       </Button>
       {confirmLogout && (
         <Sheet title="Hay movimientos sin subir" onClose={() => setConfirmLogout(false)}>
-          <p className="mb-4 text-sm text-slate-600">
+          <p className="mb-4 text-sm text-ink-2">
             {pending === 1 ? 'Queda 1 movimiento' : `Quedan ${pending} movimientos`} guardados en este celular. Si cerrás
             sesión, se suben cuando vuelvas a entrar con este mismo negocio y haya conexión.
           </p>

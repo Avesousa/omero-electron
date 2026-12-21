@@ -22,20 +22,20 @@ export function AppShell() {
       <main className="min-h-0 flex-1 overflow-y-auto">
         <Outlet />
       </main>
-      <nav className="safe-bottom grid grid-cols-4 border-t border-slate-200 bg-white">
+      <nav className="safe-bottom grid grid-cols-4 border-t border-line bg-surface">
         {TABS.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
             onClick={tap}
             className={({ isActive }) =>
-              clsx('flex flex-col items-center gap-0.5 py-2 text-xs font-medium', isActive ? 'text-brand' : 'text-slate-500')
+              clsx('flex flex-col items-center gap-0.5 py-2 text-xs font-medium', isActive ? 'text-brand' : 'text-ink-3')
             }
           >
             <span className="relative">
               <Icon size={22} />
               {to === '/menu' && dot && (
-                <span className={clsx('absolute -top-0.5 -right-1 size-2.5 rounded-full ring-2 ring-white', dot)} />
+                <span className={clsx('absolute -top-0.5 -right-1 size-2.5 rounded-full ring-2 ring-surface', dot)} />
               )}
             </span>
             {label}

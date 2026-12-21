@@ -22,13 +22,13 @@ export function Sheet({ title, subtitle, onClose, children }: {
         onClick={onClose}
       />
       <div
-        className={`safe-bottom relative max-h-[92%] overflow-y-auto rounded-t-3xl bg-white px-4 pt-2 pb-4 shadow-2xl transition-transform duration-200 ease-out ${shown ? 'translate-y-0' : 'translate-y-full'}`}
+        className={`safe-bottom relative max-h-[92%] overflow-y-auto rounded-t-3xl bg-surface px-4 pt-2 pb-4 shadow-2xl transition-transform duration-200 ease-out ${shown ? 'translate-y-0' : 'translate-y-full'}`}
       >
-        <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-slate-300" />
+        <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-muted-stronger" />
         <div className="mb-3 flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-lg font-bold">{title}</h2>
-            {subtitle && <div className="text-sm text-slate-500">{subtitle}</div>}
+            {subtitle && <div className="text-sm text-ink-3">{subtitle}</div>}
           </div>
           <button
             type="button"
@@ -37,7 +37,7 @@ export function Sheet({ title, subtitle, onClose, children }: {
               tap()
               onClose()
             }}
-            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 active:bg-slate-200"
+            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-ink-2 active:bg-muted-strong"
           >
             <X size={20} />
           </button>

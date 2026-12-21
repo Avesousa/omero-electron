@@ -34,7 +34,7 @@ export function App() {
   }, [status])
 
   if (status === 'loading') {
-    return <div className="flex h-full items-center justify-center text-slate-500">Cargando…</div>
+    return <div className="flex h-full items-center justify-center text-ink-3">Cargando…</div>
   }
 
   if (status === 'locked') return <LockScreen />

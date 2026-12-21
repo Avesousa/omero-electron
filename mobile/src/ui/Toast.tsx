@@ -27,10 +27,10 @@ export function Toast() {
     <div className="pointer-events-none fixed inset-x-0 top-3 z-50 flex justify-center px-4" role="status">
       <div
         className={clsx(
-          'rounded-2xl px-4 py-3 text-sm font-medium text-white shadow-lg',
-          kind === 'success' && 'bg-brand',
-          kind === 'error' && 'bg-red-600',
-          kind === 'info' && 'bg-ink',
+          'rounded-2xl px-4 py-3 text-sm font-medium shadow-lg',
+          kind === 'success' && 'bg-brand text-white',
+          kind === 'error' && 'bg-red-600 text-white',
+          kind === 'info' && 'bg-inverse text-on-inverse',
         )}
       >
         {msg}

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { login, useSession } from '../../state/session'
 import { Button } from '../../ui/Button'
 import { Field } from '../../ui/Field'
+import { AuthLayout } from './AuthLayout'
 
 export function LoginScreen() {
   const lost = useSession(s => s.lostReason)
@@ -21,28 +22,33 @@ export function LoginScreen() {
   }
 
   return (
-    <div className="flex min-h-full flex-col justify-center gap-6 px-6 py-10">
-      <div>
-        <h1 className="text-3xl font-bold">Omero Caja</h1>
-        <p className="mt-1 text-slate-600">Ingresá con la cuenta de tu negocio.</p>
-      </div>
+    <AuthLayout
+      title="Omero Caja"
+      subtitle="Ingresá con la cuenta de tu negocio."
+      footer={
+        <>
+          ¿No tenés cuenta?{' '}
+          <Link to="/registro" className="font-semibold text-brand">
+            Registrá tu negocio
+          </Link>
+        </>
+      }
+    >
       {lost === 'expired' && (
-        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">La sesión de esta caja venció. Ingresá de nuevo.</p>
+        <p className="mb-4 rounded-xl bg-warn-soft p-3 text-sm text-warn">La sesión de esta caja venció. Ingresá de nuevo.</p>
       )}
       <form onSubmit={submit} className="flex flex-col gap-4">
-        <Field label="Email" type="email" autoComplete="email" inputMode="email" value={email} onChange={e => setEmail(e.target.value)} required />
+        <Field label="Email" type="email" autoComplete="email" inputMode="email" placeholder="tu@negocio.com" value={email} onChange={e => setEmail(e.target.value)} required />
         <Field label="Contraseña" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required />
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        <Button big type="submit" disabled={busy}>
+        {error && (
+          <p role="alert" className="rounded-xl bg-danger-soft p-3 text-sm text-danger">
+            {error}
+          </p>
+        )}
+        <Button big type="submit" disabled={busy} className="mt-1">
           {busy ? 'Ingresando…' : 'Ingresar'}
         </Button>
       </form>
-      <p className="text-center text-slate-600">
-        ¿No tenés cuenta?{' '}
-        <Link to="/registro" className="font-semibold text-brand">
-          Registrá tu negocio
-        </Link>
-      </p>
-    </div>
+    </AuthLayout>
   )
 }

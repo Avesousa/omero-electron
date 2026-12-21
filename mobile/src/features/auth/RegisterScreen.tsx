@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { register } from '../../state/session'
 import { Button } from '../../ui/Button'
 import { Field } from '../../ui/Field'
+import { AuthLayout } from './AuthLayout'
 
 export function RegisterScreen() {
   const [businessName, setBusinessName] = useState('')
@@ -25,26 +26,31 @@ export function RegisterScreen() {
   }
 
   return (
-    <div className="flex min-h-full flex-col justify-center gap-6 px-6 py-10">
-      <div>
-        <h1 className="text-3xl font-bold">Creá tu cuenta</h1>
-        <p className="mt-1 text-slate-600">Tu negocio queda listo para vender desde este celular.</p>
-      </div>
+    <AuthLayout
+      title="Creá tu cuenta"
+      subtitle="Tu negocio queda listo para vender desde este celular."
+      footer={
+        <>
+          ¿Ya tenés cuenta?{' '}
+          <Link to="/" className="font-semibold text-brand">
+            Ingresá
+          </Link>
+        </>
+      }
+    >
       <form onSubmit={submit} className="flex flex-col gap-4">
-        <Field label="Nombre del negocio" value={businessName} onChange={e => setBusinessName(e.target.value)} required />
-        <Field label="Email" type="email" inputMode="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required />
+        <Field label="Nombre del negocio" autoComplete="organization" value={businessName} onChange={e => setBusinessName(e.target.value)} required />
+        <Field label="Email" type="email" inputMode="email" autoComplete="email" placeholder="tu@negocio.com" value={email} onChange={e => setEmail(e.target.value)} required />
         <Field label="Contraseña (mínimo 8)" type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} required />
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        <Button big type="submit" disabled={busy}>
+        {error && (
+          <p role="alert" className="rounded-xl bg-danger-soft p-3 text-sm text-danger">
+            {error}
+          </p>
+        )}
+        <Button big type="submit" disabled={busy} className="mt-1">
           {busy ? 'Creando…' : 'Crear cuenta'}
         </Button>
       </form>
-      <p className="text-center text-slate-600">
-        ¿Ya tenés cuenta?{' '}
-        <Link to="/" className="font-semibold text-brand">
-          Ingresá
-        </Link>
-      </p>
-    </div>
+    </AuthLayout>
   )
 }
