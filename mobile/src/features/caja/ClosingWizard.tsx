@@ -21,6 +21,8 @@ import { toast } from '../../ui/Toast'
 import { SuccessCheck } from '../../ui/SuccessCheck'
 import { TotalDropup } from '../../ui/TotalDropup'
 import { Sheet } from '../venta/components/Sheet'
+import { SWIPE_IGNORE_SELECTOR, swipeDirection } from '../../ui/swipe'
+import { tap } from '../../native/haptics'
 import { AmountDisplay, Card, Keypad, Notice, Row } from './parts'
 import { useCashSummary } from './useCashSummary'
 
@@ -74,6 +76,28 @@ export function ClosingWizard({ session, config, onExit, onDone }: Props) {
     const t = setTimeout(() => void saveClosingDraft(session.id, draftFromState(state, rows)), 300)
     return () => clearTimeout(t)
   }, [state, rows, session.id, result])
+
+  // Deslizar a la izquierda = Siguiente, a la derecha = Atrás. En la confirmación no: cerrar la caja es con el botón.
+  const touch = useRef<{ x: number; y: number; t: number } | null>(null)
+  const onTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0]
+    const ignored = (e.target as Element).closest?.(SWIPE_IGNORE_SELECTOR)
+    touch.current = e.touches.length === 1 && t && !ignored ? { x: t.clientX, y: t.clientY, t: Date.now() } : null
+  }
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const start = touch.current
+    touch.current = null
+    const t = e.changedTouches[0]
+    if (!start || !t || !state || submitting) return
+    const dir = swipeDirection(t.clientX - start.x, t.clientY - start.y, Date.now() - start.t)
+    if (dir === 'right') {
+      tap()
+      onBack()
+    } else if (dir === 'left' && state.step !== 'confirm' && state.step !== 'difference') {
+      tap()
+      onNext()
+    }
+  }
 
   const scroller = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -172,6 +196,8 @@ export function ClosingWizard({ session, config, onExit, onDone }: Props) {
 
       <div
         ref={scroller}
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
         className={clsx('min-h-0 flex-1 overflow-y-auto p-4', hasDropup(state?.step) && 'pb-40')}
       >
         {!state || !preview ? (
