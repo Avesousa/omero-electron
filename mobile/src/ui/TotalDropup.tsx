@@ -18,6 +18,8 @@ export function TotalDropup({
   ctaStyle,
   empty,
   embedded,
+  expandable = true,
+  totalTone,
   children,
 }: {
   /** Total ya formateado. */
@@ -25,13 +27,17 @@ export function TotalDropup({
   /** Ej. "3 gastos cargados". */
   count: string
   /** Título del detalle desplegado. */
-  title: string
+  title?: string
   cta: string
   onCta(): void
   ctaDisabled?: boolean
   ctaStyle?: React.CSSProperties
   /** Qué mostrar en el detalle si no hay nada cargado. */
   empty?: ReactNode
+  /** false = solo la barra, sin flecha ni detalle. */
+  expandable?: boolean
+  /** Color del total (ej. un restante negativo). */
+  totalTone?: 'danger'
   /** Dentro de otro panel (ej. debajo del teclado de la venta): sin borde ni sombra propios. */
   embedded?: boolean
   /** El detalle (lista de lo cargado). */
@@ -54,6 +60,13 @@ export function TotalDropup({
     onCta()
   }
 
+  const figure = (
+    <>
+      <div className={clsx('truncate text-2xl leading-tight font-extrabold tabular-nums', totalTone === 'danger' && 'text-danger')}>{total}</div>
+      <div className="truncate text-xs font-medium text-ink-3">{count}</div>
+    </>
+  )
+
   return (
     <>
       <div
@@ -62,28 +75,33 @@ export function TotalDropup({
           embedded ? 'pt-1' : 'safe-bottom rounded-t-3xl px-3 pt-2 pb-3 shadow-[0_-6px_24px_rgb(0_0_0/0.12)] ring-1 ring-line',
         )}
       >
-        <button
-          type="button"
-          onClick={toggle}
-          aria-label="Ver el detalle"
-          aria-expanded={open}
-          className="mx-auto mb-1 flex h-6 w-16 items-center justify-center rounded-full text-ink-3 active:bg-muted"
-        >
-          <ChevronUp size={20} />
-        </button>
-        <div className="flex items-center gap-3">
-          <button type="button" onClick={toggle} className="min-w-0 flex-1 rounded-2xl px-1 text-left active:bg-muted">
-            <div className="truncate text-2xl leading-tight font-extrabold tabular-nums">{total}</div>
-            <div className="truncate text-xs font-medium text-ink-3">{count}</div>
+        {expandable && (
+          <button
+            type="button"
+            onClick={toggle}
+            aria-label="Ver el detalle"
+            aria-expanded={open}
+            className="mx-auto mb-1 flex h-6 w-16 items-center justify-center rounded-full text-ink-3 active:bg-muted"
+          >
+            <ChevronUp size={20} />
           </button>
+        )}
+        <div className="flex items-center gap-3">
+          {expandable ? (
+            <button type="button" onClick={toggle} className="min-w-0 flex-1 rounded-2xl px-1 text-left active:bg-muted">
+              {figure}
+            </button>
+          ) : (
+            <div className="min-w-0 flex-1 px-1">{figure}</div>
+          )}
           <Button big disabled={ctaDisabled} onClick={go} style={ctaStyle} className="shrink-0 px-6">
             {cta}
           </Button>
         </div>
       </div>
 
-      {open && (
-        <div className="fixed inset-0 z-40 flex flex-col justify-end" role="dialog" aria-modal="true" aria-label={title}>
+      {open && expandable && (
+        <div className="fixed inset-0 z-40 flex flex-col justify-end" role="dialog" aria-modal="true" aria-label={title ?? count}>
           <div
             className={clsx('absolute inset-0 bg-black/40 transition-opacity duration-200', shown ? 'opacity-100' : 'opacity-0')}
             onClick={toggle}
@@ -103,14 +121,14 @@ export function TotalDropup({
               <ChevronDown size={20} />
             </button>
             <div className="flex items-baseline justify-between gap-3 px-4 pb-2">
-              <h2 className="text-lg font-bold">{title}</h2>
+              <h2 className="text-lg font-bold">{title ?? 'Detalle'}</h2>
               <span className="text-sm text-ink-3">{count}</span>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto border-y border-line-soft">{children ?? empty}</div>
             <div className="p-3">
               <div className="mb-2 flex items-baseline justify-between px-1">
                 <span className="text-sm font-medium text-ink-3">Total</span>
-                <span className="text-2xl font-extrabold tabular-nums">{total}</span>
+                <span className={clsx('text-2xl font-extrabold tabular-nums', totalTone === 'danger' && 'text-danger')}>{total}</span>
               </div>
               <Button big className="w-full" disabled={ctaDisabled} onClick={go} style={ctaStyle}>
                 {cta}

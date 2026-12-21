@@ -143,18 +143,16 @@ export function SaleScreen() {
       <section className="space-y-2 rounded-t-3xl bg-surface p-3 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]">
         <CodeDisplay state={keypad} scanning={scanning} onScan={() => void scanCamera()} />
         <SaleKeypad onKey={press} />
+        {/* Solo el total: el detalle ya está arriba, en el carrito. */}
         <TotalDropup
           embedded
+          expandable={false}
           total={formatMoney(total)}
           count={units === 0 ? 'Sin productos' : `${units} ${units === 1 ? 'producto' : 'productos'}`}
-          title="Venta en curso"
           cta="Cobrar"
           ctaDisabled={!items.length}
           onCta={() => navigate('/cobrar')}
-          empty={<p className="px-4 py-8 text-center text-ink-3">Todavía no agregaste productos.</p>}
-        >
-          {items.length > 0 && <CartList items={items} onTap={openLine} onRemove={removeLine} />}
-        </TotalDropup>
+        />
       </section>
 
       <WeightSheet flow={weight} />

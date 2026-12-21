@@ -18,12 +18,16 @@ import { confirmClosing, loadCashCatalog, loadClosingDraft, saveClosingDraft, ty
 import { Button } from '../../ui/Button'
 import { Field } from '../../ui/Field'
 import { toast } from '../../ui/Toast'
+import { SuccessCheck } from '../../ui/SuccessCheck'
 import { TotalDropup } from '../../ui/TotalDropup'
 import { Sheet } from '../venta/components/Sheet'
 import { AmountDisplay, Card, Keypad, Notice, Row } from './parts'
 import { useCashSummary } from './useCashSummary'
 
 const newId = () => newClientId().toLowerCase()
+
+/** Pasos que tienen su barra de total abajo (en vez del botón Siguiente común). */
+const hasDropup = (step: WizardState['step'] | undefined) => step === 'expenses' || step === 'purchases' || step === 'withdrawals'
 
 interface Props {
   session: CashSession
@@ -137,31 +141,38 @@ export function ClosingWizard({ session, config, onExit, onDone }: Props) {
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-canvas" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
-      <header className="flex shrink-0 items-center gap-2 border-b border-line bg-surface px-2 py-2">
-        <button type="button" aria-label="Atrás" onClick={onBack} disabled={submitting} className="p-2 text-ink-2 active:text-ink">
-          <ArrowLeft size={24} />
-        </button>
-        <div className="min-w-0 flex-1">
-          <div className="truncate font-bold">{state ? STEP_TITLES[state.step] : 'Cierre de caja'}</div>
-          <div className="truncate text-xs text-ink-3">Cierre de {cashSessionLabel(session)}</div>
+      <header className="shrink-0 border-b border-line bg-surface">
+        <div className="flex items-center gap-2 px-2 pt-2">
+          <button type="button" aria-label="Atrás" onClick={onBack} disabled={submitting} className="p-2 text-ink-2 active:text-ink">
+            <ArrowLeft size={24} />
+          </button>
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-bold">{state ? STEP_TITLES[state.step] : 'Cierre de caja'}</div>
+            <div className="truncate text-xs text-ink-3">Cierre de {cashSessionLabel(session)}</div>
+          </div>
+          <button type="button" aria-label="Salir del cierre" onClick={onExit} disabled={submitting} className="p-2 text-ink-2 active:text-ink">
+            <X size={24} />
+          </button>
         </div>
-        <button type="button" aria-label="Salir del cierre" onClick={onExit} disabled={submitting} className="p-2 text-ink-2 active:text-ink">
-          <X size={24} />
-        </button>
+        <div className="px-4 pt-2 pb-3">
+          <div className="mb-1.5 text-right text-xs font-medium text-ink-3">
+            Paso {stepIndex + 1} de {WIZARD_STEPS.length}
+          </div>
+          <ol className="flex gap-1.5" aria-label="Pasos del cierre">
+            {WIZARD_STEPS.map((step, i) => (
+              <li
+                key={step}
+                aria-current={i === stepIndex ? 'step' : undefined}
+                className={clsx('h-1.5 flex-1 rounded-full', i < stepIndex ? 'bg-brand' : i === stepIndex ? 'bg-brand/60' : 'bg-muted-strong')}
+              />
+            ))}
+          </ol>
+        </div>
       </header>
-      <ol className="flex shrink-0 gap-1 bg-surface px-4 pb-2" aria-label="Pasos del cierre">
-        {WIZARD_STEPS.map((step, i) => (
-          <li
-            key={step}
-            aria-current={i === stepIndex ? 'step' : undefined}
-            className={clsx('h-1.5 flex-1 rounded-full', i < stepIndex ? 'bg-brand' : i === stepIndex ? 'bg-brand/60' : 'bg-muted-strong')}
-          />
-        ))}
-      </ol>
 
       <div
         ref={scroller}
-        className={clsx('min-h-0 flex-1 overflow-y-auto p-4', (state?.step === 'expenses' || state?.step === 'purchases') && 'pb-40')}
+        className={clsx('min-h-0 flex-1 overflow-y-auto p-4', hasDropup(state?.step) && 'pb-40')}
       >
         {!state || !preview ? (
           <p className="py-10 text-center text-ink-3">Cargando…</p>
@@ -187,7 +198,7 @@ export function ClosingWizard({ session, config, onExit, onDone }: Props) {
         )}
       </div>
 
-      {state && preview && state.step !== 'expenses' && state.step !== 'purchases' && (
+      {state && preview && !hasDropup(state.step) && (
         <footer className="safe-bottom shrink-0 border-t border-line bg-surface p-3">
           <Button big className="w-full" variant={state.step === 'difference' ? 'danger' : 'primary'} disabled={submitting} onClick={() => onNext()}>
             {submitting ? 'Confirmando…' : last ? 'Confirmar cierre' : 'Siguiente'}
@@ -336,6 +347,7 @@ function LinesStep(p: StepProps & { list: 'expenses' | 'purchases'; concealed: b
   return (
     <>
       <div className="flex flex-col gap-4 pb-4">
+        <SoFar state={state} methods={p.methods} upTo={list} />
         <p className="text-sm text-ink-3">
           {isExpense
             ? 'Gastos que pagás ahora con plata de la caja (o con otro medio). Si no hay, seguí.'
@@ -500,7 +512,6 @@ function WithdrawalsStep(p: StepProps & { concealed: boolean; remaining: number 
           )
         })}
       </ul>
-      <Row strong label="Restante" value={signedMoney(p.remaining)} tone={p.remaining < 0 ? 'danger' : undefined} />
       {p.error && <Notice tone="error">{p.error}</Notice>}
       {row.suggested !== null && row.suggested > 0 && !p.concealed && (
         <Button variant="secondary" onClick={() => p.setState(setWithdrawal(state, row, String(row.suggested), newId))}>
@@ -508,8 +519,72 @@ function WithdrawalsStep(p: StepProps & { concealed: boolean; remaining: number 
         </Button>
       )}
       <Keypad onKey={k => p.setState(setWithdrawal(state, row, typeCashAmount(input, k), newId))} />
+
+      <div className="fixed inset-x-0 bottom-0 z-30">
+        <TotalDropup
+          total={signedMoney(p.remaining)}
+          totalTone={p.remaining < 0 ? 'danger' : undefined}
+          count="Restante para la próxima caja"
+          title="Resumen del cierre"
+          cta="Siguiente"
+          onCta={() => p.onNext()}
+        >
+          <div className="px-4 py-3">
+            <ClosingSummary state={state} preview={p.preview} methods={p.methods} remaining={p.remaining} />
+          </div>
+        </TotalDropup>
+      </div>
     </div>
   )
+}
+
+/** Lo cargado en los pasos anteriores, chico y arriba, para no perder de vista de dónde se viene. */
+function SoFar({ state, methods, upTo }: { state: WizardState; methods: ExpenseMethod[]; upTo: 'expenses' | 'purchases' }) {
+  const counted = parseCashAmount(state.counted) ?? 0
+  const methodName = (id: string | null) => (id === null ? 'Efectivo' : methods.find(m => m.id === id)?.name ?? 'Otro medio')
+  return (
+    <div className="rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+      <Row label="Efectivo contado" value={formatMoney(counted)} />
+      {upTo === 'purchases' && (
+        <div className="mt-2 border-t border-line-soft pt-2">
+          <Row label={linesLabel(state.expenses.length, 'gasto')} value={formatMoney(sumLines(state.expenses))} />
+          {state.expenses.length > 0 && (
+            <ul className="mt-1 space-y-0.5">
+              {state.expenses.map(l => (
+                <li key={l.id} className="flex justify-between gap-3 text-sm text-ink-3">
+                  <span className="truncate">
+                    {l.description || 'Gasto'} · {methodName(l.paymentMethodId)}
+                  </span>
+                  <span className="tabular-nums">{formatMoney(l.amount)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Detalle de la barra de retiros: de dónde sale el restante. */
+function ClosingSummary({ state, preview, remaining }: { state: WizardState; preview: Preview; methods: ExpenseMethod[]; remaining: number }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <Row label="Efectivo contado" value={formatMoney(preview.countedCash)} />
+      <Row label={`${linesLabel(state.expenses.length, 'gasto')} (en efectivo)`} value={`−${formatMoney(preview.closingExpensesCash)}`} />
+      <Row label={linesLabel(state.purchases.length, 'compra')} value={`−${formatMoney(preview.closingPurchasesCash)}`} />
+      <Row label="Retiros" value={`−${formatMoney(preview.withdrawalsTotal)}`} />
+      <div className="mt-1 border-t border-line-soft pt-2">
+        <Row strong label="Restante" value={signedMoney(remaining)} tone={remaining < 0 ? 'danger' : undefined} />
+      </div>
+    </div>
+  )
+}
+
+const linesLabel = (n: number, noun: 'gasto' | 'compra') => {
+  const female = noun === 'compra'
+  if (n === 0) return `Sin ${noun}s`
+  return `${n} ${noun}${n === 1 ? '' : 's'} cargad${female ? 'a' : 'o'}${n === 1 ? '' : 's'}`
 }
 
 function Done({ result, onDone }: { result: { confirmed: ConfirmedClosing; expected: number | null; difference: number }; onDone: () => void }) {
@@ -518,9 +593,13 @@ function Done({ result, onDone }: { result: { confirmed: ConfirmedClosing; expec
   const difference = closing ? closing.difference : result.expected === null ? null : result.difference
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-canvas p-4" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 1rem)' }}>
-      <div className="flex flex-1 flex-col justify-center gap-4 text-center">
-        <div className="text-3xl font-extrabold text-brand">Caja cerrada</div>
-        <Card>
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 overflow-y-auto text-center">
+        <SuccessCheck className="size-28 shrink-0" />
+        <div className="anim-fade-up">
+          <div className="text-3xl font-extrabold">¡Caja cerrada!</div>
+          <p className="mt-1 text-ink-2">{confirmed.queued ? 'El cierre quedó guardado en este celular.' : 'El cierre de caja quedó confirmado.'}</p>
+        </div>
+        <Card className="anim-fade-up w-full text-left">
           <Row strong label="Restante (fondo de la próxima caja)" value={signedMoney(confirmed.remaining)} />
           {closing?.countedCash !== undefined && closing?.countedCash !== null && <Row label="Efectivo contado" value={formatMoney(closing.countedCash)} />}
           {closing?.expectedCash !== undefined && closing?.expectedCash !== null && <Row label="Efectivo esperado" value={formatMoney(closing.expectedCash)} />}

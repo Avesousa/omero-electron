@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { formatMoney } from '../../domain/money'
 import { Button } from '../../ui/Button'
+import { SuccessCheck } from '../../ui/SuccessCheck'
 
 /** Sin vuelto que dar, el aviso se cierra solo después de este tiempo. */
 const AUTO_CLOSE_MS = 2200
@@ -24,19 +25,7 @@ export function SaleDoneOverlay({ total, change, onClose }: { total: number; cha
       className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-canvas px-6 text-center"
       style={{ paddingTop: 'env(safe-area-inset-top)' }}
     >
-      <svg viewBox="0 0 52 52" className="anim-pop size-32 text-ok" aria-hidden>
-        <circle cx="26" cy="26" r="25" fill="currentColor" opacity="0.15" />
-        <circle cx="26" cy="26" r="20" fill="currentColor" />
-        <path
-          className="anim-draw"
-          d="M16 27 l7 7 l14 -15"
-          fill="none"
-          stroke="var(--surface)"
-          strokeWidth="4.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+      <SuccessCheck />
       <div className="anim-fade-up">
         <p className="text-3xl font-extrabold">¡Venta cobrada!</p>
         <p className="mt-1 text-lg text-ink-2 tabular-nums">{formatMoney(total)}</p>
