@@ -59,9 +59,9 @@ Desde la raíz de omero-electron también: `npm run mobile:ios`.
 El backend tiene que aceptar el origen de la app: en Railway (beta) sumá `https://localhost` (Android) y
 `capacitor://localhost` (iPhone) a `CORS_ALLOWED_ORIGINS`.
 
-## iPhone (base preparada, sin publicar)
+## iPhone desde Xcode (para desarrollar)
 
-La carpeta `ios/` ya tiene el proyecto de Xcode con el mismo código (`ar.omero.caja`, iOS 16+, solo vertical) y los
+La carpeta `ios/` tiene el proyecto de Xcode con el mismo código (`ar.omero.caja`, iOS 16+, solo vertical) y los
 textos de permisos de cámara y Face ID. Para probarlo hace falta una Mac:
 
 ```bash
@@ -72,8 +72,13 @@ cd ../.. && npm run ios:open
 ```
 
 En Xcode elegí tu equipo en Signing & Capabilities y corré en un iPhone. ML Kit no corre en el simulador de Macs con
-chip Apple; probá el lector en un iPhone real. En iPhone el origen de la app es `capacitor://localhost`: sumalo a
-`CORS_ALLOWED_ORIGINS` del backend beta.
+chip Apple; probá el lector en un iPhone real.
+
+## Tema claro u oscuro
+
+La app sigue el tema del celular, o queda siempre clara u oscura si se elige en el login (arriba a la derecha) o en
+Menú > Apariencia. Los colores son los del sistema de diseño de Omero y están en `src/index.css` como nombres por
+significado (`bg-surface`, `text-ink-2`, `ring-line`…): usá esos y no colores fijos como `bg-white` o `text-slate-500`.
 
 ## Estructura
 
