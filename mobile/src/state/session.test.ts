@@ -19,7 +19,7 @@ vi.mock('../native/device', () => ({
 vi.mock('../native/biometric', () => ({ biometricEnabled: async () => false }))
 
 import { setFetch } from '../api/client'
-import { login, logout, setSessionHooks, useSession } from './session'
+import { bootSession, login, logout, setSessionHooks, useSession } from './session'
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -72,5 +72,15 @@ describe('sesión y cambio de negocio', () => {
     await login('b@x', 'secreta12')
     expect(wipes).toBe(1)
     expect(prefs['session.lastTenantId']).toBe('B')
+  })
+
+  it('recuerda el nombre de quien entró para saludarlo, aun después de cerrar sesión', async () => {
+    loginAs('A')
+    await login('a@x', 'secreta12')
+    expect(useSession.getState().lastName).toBe('Ana')
+    await logout()
+    useSession.setState({ lastName: null })
+    await bootSession()
+    expect(useSession.getState()).toMatchObject({ status: 'signed-out', lastName: 'Ana' })
   })
 })

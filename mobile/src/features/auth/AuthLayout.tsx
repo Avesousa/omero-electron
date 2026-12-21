@@ -12,7 +12,7 @@ export function AuthLayout({
 }: {
   title: string
   subtitle?: ReactNode
-  /** Reemplaza el logo (ej. el ícono de la huella en la pantalla de bloqueo). */
+  /** Reemplaza el logo (ej. un ícono propio en otra pantalla de entrada). */
   icon?: ReactNode
   children: ReactNode
   footer?: ReactNode

@@ -15,6 +15,8 @@ const SECRET_KEY = 'device.secret'
 const USER_KEY = 'session.user'
 /** Último negocio que entró en este celular. No se borra al cerrar sesión: sirve para notar que entra otro. */
 const LAST_TENANT_KEY = 'session.lastTenantId'
+/** Nombre de quien entró por última vez, para saludarlo en el login. Tampoco se borra al cerrar sesión. */
+const LAST_NAME_KEY = 'session.lastUserName'
 
 let onBusinessChange: (() => Promise<void>) | null = null
 let onSignOut: (() => void) | null = null
@@ -24,7 +26,7 @@ export function setSessionHooks(hooks: { businessChange(): Promise<void>; signOu
   onSignOut = hooks.signOut
 }
 
-/** locked = hay caja guardada pero la app espera la huella / Face ID para entrar. */
+/** locked = hay caja guardada y la huella / Face ID está activada: el login ofrece entrar con ella. */
 export type SessionStatus = 'loading' | 'signed-out' | 'locked' | 'signed-in'
 
 interface SessionState {
@@ -32,9 +34,17 @@ interface SessionState {
   user: UserDetail | null
   token: string | null
   lostReason: 'expired' | null
+  /** Nombre de la última persona que entró en este celular (para el saludo del login). */
+  lastName: string | null
 }
 
-export const useSession = create<SessionState>(() => ({ status: 'loading', user: null, token: null, lostReason: null }))
+export const useSession = create<SessionState>(() => ({
+  status: 'loading',
+  user: null,
+  token: null,
+  lostReason: null,
+  lastName: null,
+}))
 
 const set = useSession.setState
 
@@ -47,7 +57,8 @@ async function persist(r: { accessToken: string; user: UserDetail; deviceSecret?
   }
   if (r.deviceSecret) await secureSet(SECRET_KEY, r.deviceSecret)
   await prefSet(USER_KEY, r.user)
-  set({ status: 'signed-in', user: r.user, token: r.accessToken, lostReason: null })
+  if (r.user.name) await prefSet(LAST_NAME_KEY, r.user.name)
+  set({ status: 'signed-in', user: r.user, token: r.accessToken, lostReason: null, lastName: r.user.name || null })
 }
 
 let renewing: Promise<boolean> | null = null
@@ -89,6 +100,7 @@ setAuthProvider({
 
 /** Al abrir la app: si hay secreto de caja, entra directo. Sin red, entra con el último usuario (modo sin conexión). */
 export async function bootSession(): Promise<void> {
+  set({ lastName: await prefGet<string>(LAST_NAME_KEY) })
   const secret = await secureGet(SECRET_KEY)
   if (!secret) {
     set({ status: 'signed-out' })
@@ -146,11 +158,6 @@ export async function register(businessName: string, email: string, password: st
   })
   if (!r.ok) return r
   return login(email, password)
-}
-
-/** Desde la pantalla de huella: ingresar con email y contraseña (la caja guardada se reemplaza al ingresar). */
-export function switchToPasswordLogin(): void {
-  set({ status: 'signed-out', token: null })
 }
 
 export async function logout(): Promise<void> {

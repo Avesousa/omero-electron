@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { BiometricOffer } from '../features/auth/BiometricOffer'
-import { LockScreen } from '../features/auth/LockScreen'
 import { CashScreen } from '../features/caja/CashScreen'
 import { CheckoutScreen } from '../features/cobro/CheckoutScreen'
 import { LoginScreen } from '../features/auth/LoginScreen'
@@ -37,12 +36,10 @@ export function App() {
     return <div className="flex h-full items-center justify-center text-ink-3">Cargando…</div>
   }
 
-  if (status === 'locked') return <LockScreen />
-
   return (
     <HashRouter>
       <Toast />
-      {status === 'signed-out' ? (
+      {status === 'signed-out' || status === 'locked' ? (
         <Routes>
           <Route path="/registro" element={<RegisterScreen />} />
           <Route path="*" element={<LoginScreen />} />
