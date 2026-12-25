@@ -1,0 +1,122 @@
+@import 'tailwindcss';
+
+/* Colores por significado: cada pantalla usa estos nombres y el tema (claro u oscuro) decide el valor. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* Paleta del sistema de diseño de Omero (la misma del POS de escritorio): azul de marca y fondo "nocturno" en oscuro. */
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+  --canvas: #f0f4f8;
+  --surface: #ffffff;
+  --muted: #f1f5f9;
+  --muted-strong: #e2e8f0;
+  --muted-stronger: #cbd5e1;
+  --line: #dde3ea;
+  --line-soft: #edf1f5;
+  --ink: #111827;
+  --ink-soft: #1f2937;
+  --ink-2: #374151;
+  --ink-3: #6b7280;
+  --ink-4: #9ca3af;
+  --inverse: #041329;
+  --on-inverse: #ffffff;
+  --brand: #1e40af;
+  --brand-dark: #1e3a8a;
+  --brand-soft: #dbeafe;
+  --accent: #ff6b00;
+  --warn: #92400e;
+  --warn-soft: #fff7ed;
+  --danger: #dc2626;
+  --danger-soft: #fef2f2;
+  --ok: #15803d;
+  --ok-soft: #f0fdf4;
+  --shadow: 0 1px 3px rgb(0 0 0 / 0.08), 0 2px 8px rgb(0 0 0 / 0.05);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #041329;
+  --surface: #112036;
+  --muted: #1c2a41;
+  --muted-strong: #27354c;
+  --muted-stronger: #33456a;
+  --line: #233554;
+  --line-soft: #172742;
+  --ink: #d6e3ff;
+  --ink-soft: #c7d5f5;
+  --ink-2: #b6c6ed;
+  --ink-3: #8494b4;
+  --ink-4: #5f6f90;
+  --inverse: #d6e3ff;
+  --on-inverse: #041329;
+  --brand: #2563eb;
+  --brand-dark: #1d4ed8;
+  --brand-soft: rgb(59 130 246 / 0.18);
+  --accent: #ff6b00;
+  --warn: #fbbf24;
+  --warn-soft: rgb(245 158 11 / 0.14);
+  --danger: #ffb4ab;
+  --danger-soft: rgb(239 68 68 / 0.16);
+  --ok: #38debb;
+  --ok-soft: rgb(56 222 187 / 0.14);
+  --shadow: 0 2px 12px rgb(0 0 0 / 0.45);
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-muted: var(--muted);
+  --color-muted-strong: var(--muted-strong);
+  --color-muted-stronger: var(--muted-stronger);
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-ink-4: var(--ink-4);
+  --color-inverse: var(--inverse);
+  --color-on-inverse: var(--on-inverse);
+  --color-brand: var(--brand);
+  --color-brand-dark: var(--brand-dark);
+  --color-brand-soft: var(--brand-soft);
+  --color-accent: var(--accent);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --shadow-card: var(--shadow);
+}
+
+@theme {
+  --font-sans: system-ui, -apple-system, 'Roboto', 'Segoe UI', sans-serif;
+}
+
+/* Sensación de app nativa: sin resaltado al tocar, sin seleccionar texto, sin rebote ni zoom. */
+html,
+body,
+#root {
+  height: 100%;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+body {
+  @apply bg-canvas text-ink antialiased;
+  transition: background-color 0.2s ease;
+  padding-top: env(safe-area-inset-top);
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
