@@ -1,4 +1,5 @@
 import { apiFetch, type ApiResult } from '@/lib/apiClient'
+import type { CashMovementFields } from '@/lib/cash/types'
 import { creditError, isConnectionError, OFFLINE_CUSTOMER_MESSAGE, OFFLINE_DETAIL_MESSAGE } from '@/lib/creditErrors'
 import type { CollectResult, Customer, CustomerDetail } from '@/shared/types/credit'
 
@@ -46,7 +47,7 @@ export async function quickCreateCustomer(input: { name?: string; code?: number 
   return wrap(r, 'No se pudo crear el cliente.')
 }
 
-export interface CollectInput {
+export interface CollectInput extends CashMovementFields {
   customerId: string
   /** uuid idempotente: reintentar con el mismo no duplica el cobro. */
   clientId?: string

@@ -13,7 +13,7 @@ import type {
 } from './types'
 
 /**
- * Outbox durable de ventas y gastos (una base SQLite por tenant: `<dataDir>/<tenantId>.outbox.sqlite`).
+ * Outbox durable de ventas, gastos, cobros y caja (una base SQLite por tenant: `<dataDir>/<tenantId>.outbox.sqlite`).
  *
  * A diferencia de la caché del catálogo (prescindible):
  * - `synchronous = FULL`: una venta confirmada al cajero NO se pierde ante un corte de luz.
@@ -74,7 +74,14 @@ interface RawRow {
   review_json: string | null
   error: string | null
   dismissed_at: string | null
+  local_meta: string | null
 }
+
+/** Orden de envío: hora de la caja; ante empate, la apertura va antes que los movimientos y el cierre después. */
+const SEND_ORDER = `created_at ASC,
+  CASE type WHEN 'CASH_SESSION_OPEN' THEN 0 WHEN 'CASH_SESSION_CLOSING_START' THEN 2 WHEN 'CASH_SESSION_CLOSE' THEN 3 ELSE 1 END ASC,
+  seq ASC`
+const CASH_TYPES = `('CASH_SESSION_OPEN','CASH_SESSION_CLOSING_START','CASH_SESSION_CLOSE')`
 
 const toRow = (r: RawRow): OutboxRow => ({
   seq: r.seq,
@@ -91,6 +98,7 @@ const toRow = (r: RawRow): OutboxRow => ({
   reviewJson: r.review_json,
   error: r.error,
   dismissedAt: r.dismissed_at,
+  localMeta: r.local_meta,
 })
 
 /** Aparta la base (y su -wal/-shm) sin borrarla. */
@@ -179,10 +187,10 @@ export class OutboxStore {
     const clientId = input.clientId ?? randomUUID()
     const info = this.conn
       .prepare(
-        `INSERT INTO outbox (client_id, type, payload, created_at, source_user_id)
-         VALUES (?, ?, ?, ?, ?) ON CONFLICT(client_id) DO NOTHING`,
+        `INSERT INTO outbox (client_id, type, payload, created_at, source_user_id, local_meta)
+         VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(client_id) DO NOTHING`,
       )
-      .run(clientId, input.type, input.payload, input.createdAt ?? new Date().toISOString(), input.sourceUserId ?? null)
+      .run(clientId, input.type, input.payload, input.createdAt ?? new Date().toISOString(), input.sourceUserId ?? null, input.localMeta ?? null)
     const row = this.getByClientId(clientId)
     if (!row) throw new Error('No se pudo leer la fila recién insertada del outbox')
     return { row, inserted: info.changes > 0 }
@@ -198,11 +206,156 @@ export class OutboxStore {
     return r ? toRow(r) : null
   }
 
-  /** Próximos ítems por enviar, del más viejo al más nuevo. */
-  nextBatch(limit: number): OutboxRow[] {
+  /**
+   * Próximos ítems por enviar, del más viejo al más nuevo (ver `SEND_ORDER`). `skip` = ids que ya se intentaron en esta
+   * pasada y quedaron esperando: se saltean para que lo demás suba. `movementsOnly` deja afuera las operaciones de caja
+   * (una trabada no puede ser adelantada por las que vienen después).
+   */
+  nextBatch(limit: number, skip: ReadonlySet<string> = new Set(), movementsOnly = false): OutboxRow[] {
     return (
-      this.conn.prepare(`SELECT * FROM outbox WHERE status = 'PENDING' ORDER BY created_at ASC, seq ASC LIMIT ?`).all(limit) as RawRow[]
+      this.conn
+        .prepare(
+          `SELECT * FROM outbox WHERE status = 'PENDING' AND client_id NOT IN (SELECT value FROM json_each(?))
+             ${movementsOnly ? `AND type NOT IN ${CASH_TYPES}` : ''}
+           ORDER BY ${SEND_ORDER} LIMIT ?`,
+        )
+        .all(JSON.stringify([...skip]), limit) as RawRow[]
     ).map(toRow)
+  }
+
+  /** Operaciones de caja todavía sin enviar, en orden de envío. */
+  pendingCashRows(): OutboxRow[] {
+    return (
+      this.conn
+        .prepare(`SELECT * FROM outbox WHERE status = 'PENDING' AND type IN ${CASH_TYPES} ORDER BY ${SEND_ORDER}`)
+        .all() as RawRow[]
+    ).map(toRow)
+  }
+
+  /** Operaciones de caja que el backend aceptó a partir de `since` (ISO), en orden. */
+  cashRowsSentSince(since: string): OutboxRow[] {
+    return (
+      this.conn
+        .prepare(
+          `SELECT * FROM outbox WHERE status IN ('SENT','REVIEW') AND sent_at >= ? AND type IN ${CASH_TYPES} ORDER BY ${SEND_ORDER}`,
+        )
+        .all(since) as RawRow[]
+    ).map(toRow)
+  }
+
+  /**
+   * Ventas, gastos y cobros de una caja que un resumen del backend pedido en `since` puede no incluir: los PENDIENTES y
+   * los aceptados desde entonces. `since` null (no hay resumen del backend): todos los que no fueron rechazados.
+   */
+  cashMovementRows(sessionId: string, since: string | null): OutboxRow[] {
+    return (
+      this.conn
+        .prepare(
+          `SELECT * FROM outbox
+           WHERE type IN ('SALE','EXPENSE','CREDIT_COLLECTION')
+             AND CASE WHEN json_valid(payload) THEN json_extract(payload, '$.cashSessionId') END = ?
+             AND (status = 'PENDING' OR (status IN ('SENT','REVIEW') AND (? IS NULL OR sent_at >= ?)))
+           ORDER BY created_at ASC, seq ASC`,
+        )
+        .all(sessionId, since, since) as RawRow[]
+    ).map(toRow)
+  }
+
+  /** Vuelve a poner en cola un envío RECHAZADO que el POS reintenta con el mismo id (p. ej. el mismo cierre). */
+  requeueFailed(clientId: string, input: { payload: string; createdAt: string; localMeta?: string | null }): boolean {
+    return (
+      this.conn
+        .prepare(
+          `UPDATE outbox SET status = 'PENDING', payload = ?, created_at = ?, local_meta = ?, attempts = 0,
+             last_attempt_at = NULL, error = NULL, dismissed_at = NULL
+           WHERE client_id = ? AND status = 'FAILED'`,
+        )
+        .run(input.payload, input.createdAt, input.localMeta ?? null, clientId).changes > 0
+    )
+  }
+
+  /* ── Estado de las cajas ─────────────────────────────────────────────── */
+
+  getCashState(userId: string, terminalKey: string): string | null {
+    const r = this.conn.prepare('SELECT payload FROM cash_state WHERE user_id = ? AND terminal_key = ?').get(userId, terminalKey) as
+      | { payload: string }
+      | undefined
+    return r ? r.payload : null
+  }
+
+  setCashState(userId: string, terminalKey: string, payload: string, now: Date = new Date()): void {
+    this.conn
+      .prepare(
+        `INSERT INTO cash_state (user_id, terminal_key, payload, updated_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT(user_id, terminal_key) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at`,
+      )
+      .run(userId, terminalKey, payload, now.toISOString())
+  }
+
+  /** Terminales de las que se guardó estado para el usuario. */
+  cashStateTerminals(userId: string): string[] {
+    return (this.conn.prepare('SELECT terminal_key FROM cash_state WHERE user_id = ?').all(userId) as { terminal_key: string }[]).map(
+      (r) => r.terminal_key,
+    )
+  }
+
+  /**
+   * El backend asignó otra caja a una apertura (ya había una abierta para ese equipo y usuario): lo PENDIENTE que
+   * apuntaba a la caja local pasa a la del backend, igual que el borrador. El cambio queda anotado para traducir lo que
+   * el POS siga mandando con el id viejo.
+   */
+  remapCashSession(from: string, to: string): void {
+    this.conn.transaction(() => {
+      const rows = this.conn.prepare(`SELECT client_id, payload FROM outbox WHERE status = 'PENDING'`).all() as {
+        client_id: string
+        payload: string
+      }[]
+      const update = this.conn.prepare('UPDATE outbox SET payload = ? WHERE client_id = ?')
+      for (const row of rows) {
+        let payload: Record<string, unknown>
+        try {
+          payload = JSON.parse(row.payload) as Record<string, unknown>
+        } catch {
+          continue
+        }
+        let changed = false
+        for (const key of ['cashSessionId', 'sessionId', 'cutSessionId']) {
+          if (payload[key] === from) {
+            payload[key] = to
+            changed = true
+          }
+        }
+        if (changed) update.run(JSON.stringify(payload), row.client_id)
+      }
+      this.conn.prepare('UPDATE OR IGNORE cash_drafts SET session_id = ? WHERE session_id = ?').run(to, from)
+      this.setMeta(`cash_remap:${from}`, to)
+    })()
+  }
+
+  resolveCashSessionId(sessionId: string): string {
+    return this.getMeta(`cash_remap:${sessionId}`) ?? sessionId
+  }
+
+  /* ── Borrador del cierre ─────────────────────────────────────────────── */
+
+  getCashDraft(sessionId: string): { userId: string; payload: string; updatedAt: string } | null {
+    const r = this.conn.prepare('SELECT user_id, payload, updated_at FROM cash_drafts WHERE session_id = ?').get(sessionId) as
+      | { user_id: string; payload: string; updated_at: string }
+      | undefined
+    return r ? { userId: r.user_id, payload: r.payload, updatedAt: r.updated_at } : null
+  }
+
+  saveCashDraft(sessionId: string, userId: string, payload: string, now: Date = new Date()): void {
+    this.conn
+      .prepare(
+        `INSERT INTO cash_drafts (session_id, user_id, payload, updated_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT(session_id) DO UPDATE SET user_id = excluded.user_id, payload = excluded.payload, updated_at = excluded.updated_at`,
+      )
+      .run(sessionId, userId, payload, now.toISOString())
+  }
+
+  deleteCashDraft(sessionId: string): boolean {
+    return this.conn.prepare('DELETE FROM cash_drafts WHERE session_id = ?').run(sessionId).changes > 0
   }
 
   /** Cuenta un intento de envío (fallo o no) para los ítems del lote. */
@@ -367,6 +520,10 @@ export class OutboxStore {
            (status = 'FAILED' AND dismissed_at IS NOT NULL AND dismissed_at < ?)`,
       )
       .run(sentBefore, dismissedBefore, dismissedBefore).changes
+  }
+
+  deleteMeta(key: string): void {
+    this.conn.prepare('DELETE FROM outbox_meta WHERE key = ?').run(key)
   }
 
   getMeta(key: string): string | null {

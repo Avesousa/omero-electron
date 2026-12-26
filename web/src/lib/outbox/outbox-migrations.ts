@@ -69,6 +69,56 @@ export const OUTBOX_MIGRATIONS: readonly OutboxMigration[] = [
       CREATE INDEX idx_outbox_status ON outbox(status, seq);
     `,
   },
+  {
+    version: 3,
+    description: 'caja: tipos CASH_SESSION_*, local_meta, borrador de cierre (cash_drafts) y último estado conocido (cash_state)',
+    // Otra vez se amplía el CHECK de type: se reconstruye la tabla conservando TODAS las filas y su `seq`.
+    sql: `
+      CREATE TABLE outbox_v3 (
+        seq             INTEGER PRIMARY KEY AUTOINCREMENT,
+        client_id       TEXT    NOT NULL UNIQUE,
+        type            TEXT    NOT NULL CHECK (type IN ('SALE','EXPENSE','CREDIT_COLLECTION',
+                          'CASH_SESSION_OPEN','CASH_SESSION_CLOSING_START','CASH_SESSION_CLOSE')),
+        payload         TEXT    NOT NULL,
+        created_at      TEXT    NOT NULL,
+        source_user_id  TEXT,
+        status          TEXT    NOT NULL DEFAULT 'PENDING'
+                        CHECK (status IN ('PENDING','SENT','REVIEW','FAILED')),
+        attempts        INTEGER NOT NULL DEFAULT 0,
+        last_attempt_at TEXT,
+        sent_at         TEXT,
+        server_id       TEXT,
+        review_json     TEXT,
+        error           TEXT,
+        dismissed_at    TEXT,
+        local_meta      TEXT                                 -- datos solo locales (no viajan al backend)
+      );
+      INSERT INTO outbox_v3 (seq, client_id, type, payload, created_at, source_user_id, status, attempts,
+                             last_attempt_at, sent_at, server_id, review_json, error, dismissed_at)
+        SELECT seq, client_id, type, payload, created_at, source_user_id, status, attempts,
+               last_attempt_at, sent_at, server_id, review_json, error, dismissed_at FROM outbox;
+      DROP TABLE outbox;
+      ALTER TABLE outbox_v3 RENAME TO outbox;
+      CREATE INDEX idx_outbox_status ON outbox(status, seq);
+
+      -- Borrador del cierre de caja. NUNCA se borra al cerrar sesión: solo cuando el backend confirmó el cierre.
+      CREATE TABLE cash_drafts (
+        session_id TEXT PRIMARY KEY,
+        user_id    TEXT NOT NULL,
+        payload    TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      -- Estado de las cajas según el backend (+ lo ya enviado). Lo PENDIENTE del outbox se aplica encima al leer.
+      CREATE TABLE cash_state (
+        user_id      TEXT NOT NULL,
+        terminal_key TEXT NOT NULL,
+        payload      TEXT NOT NULL,
+        updated_at   TEXT NOT NULL,
+        PRIMARY KEY (user_id, terminal_key)
+      );
+    `,
+  },
 ]
 
 export const LATEST_OUTBOX_SCHEMA_VERSION = OUTBOX_MIGRATIONS[OUTBOX_MIGRATIONS.length - 1].version
