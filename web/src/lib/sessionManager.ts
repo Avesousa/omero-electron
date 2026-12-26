@@ -2,11 +2,16 @@ import type { User } from '@/shared/types/auth'
 
 const TOKEN_KEY = 'omero_auth_token'
 const USER_KEY = 'omero_auth_user'
+/** Clave LEGACY: el refresh web ya no se escribe acá. Si queda un valor, se manda UNA vez y se borra. */
 const REFRESH_KEY = 'omero_refresh_token'
 const COOKIE_NAME = 'omero_session'
 const USER_COOKIE_NAME = 'omero_user'
 /** Cookie NO sensible (solo "1"): avisa al middleware que hay una sesión renovable. Ver middleware.ts. */
 export const REFRESH_HINT_COOKIE = 'omero_has_refresh'
+/** Header CSRF que el backend exige para renovar con la cookie HttpOnly `omero_refresh`. */
+export const REFRESH_CSRF_HEADER = 'X-Omero-Refresh'
+/** Canal entre pestañas: ya no hay `storage` de un token sensible. */
+export const SESSION_SYNC_CHANNEL = 'omero-session-sync'
 /**
  * Fin (ms epoch) de la sesión de 14 días de la CAJA de escritorio. Solo existe con identidad de caja confirmada por el servidor
  * local. Es un mecanismo DISTINTO del refresh token web: una caja nunca guarda refresh token ni `omero_has_refresh`.
@@ -66,40 +71,42 @@ function readCookie(name: string): string | null {
   return match ? match.slice(name.length + 1) : null
 }
 
-/* ── Refresh token: localStorage (compartido entre pestañas) con respaldo en memoria ── */
+/* ── Refresh web: cookie HttpOnly `omero_refresh` (Path=/api/auth). La cookie-señal `omero_has_refresh`
+ *    indica que hay sesión renovable. Un token legacy en localStorage solo se usa para migrar. ── */
 
-let memoryRefreshToken: string | null = null
+/** Sesión web renovable en ESTA pestaña (login reciente). Tras recargar, manda la cookie-señal. */
+let webRefreshActive = false
 
-function getRefreshToken(): string | null {
+function readLegacyRefreshToken(): string | null {
   try {
     const v = localStorage.getItem(REFRESH_KEY)
-    if (v) return v
+    return v || null
   } catch {
-    // localStorage puede fallar (modo privado, datos bloqueados): se usa la memoria
-  }
-  return memoryRefreshToken
-}
-
-function storeRefreshToken(token: string): void {
-  memoryRefreshToken = token
-  try {
-    localStorage.setItem(REFRESH_KEY, token)
-  } catch {
-    // ver arriba
+    return null
   }
 }
 
-function removeRefreshToken(): void {
-  memoryRefreshToken = null
+function clearLegacyRefreshToken(): void {
   try {
     localStorage.removeItem(REFRESH_KEY)
   } catch {
-    // ver arriba
+    // localStorage puede fallar (modo privado, datos bloqueados)
   }
 }
 
+function enableWebRefresh(): void {
+  webRefreshActive = true
+  // El login nuevo ya dejó la cookie HttpOnly: no conservar un token XSS-legible.
+  clearLegacyRefreshToken()
+}
+
+function disableWebRefresh(): void {
+  webRefreshActive = false
+  clearLegacyRefreshToken()
+}
+
 export function hasRefreshToken(): boolean {
-  return !!getRefreshToken()
+  return webRefreshActive || hasRefreshHint() || !!readLegacyRefreshToken()
 }
 
 /** ¿La cookie-señal indica que el middleware dejó pasar por una sesión renovable? */
@@ -108,6 +115,32 @@ export function hasRefreshHint(): boolean {
     return readCookie(REFRESH_HINT_COOKIE) === '1'
   } catch {
     return false
+  }
+}
+
+type SessionSyncMessage = { state: 'renewed' | 'cleared' }
+
+let sessionSync: BroadcastChannel | null = null
+let sessionSyncUnavailable = false
+
+function sessionChannel(): BroadcastChannel | null {
+  if (sessionSyncUnavailable || typeof BroadcastChannel === 'undefined') return null
+  if (!sessionSync) {
+    try {
+      sessionSync = new BroadcastChannel(SESSION_SYNC_CHANNEL)
+    } catch {
+      sessionSyncUnavailable = true
+      return null
+    }
+  }
+  return sessionSync
+}
+
+function broadcastSession(state: SessionSyncMessage['state']): void {
+  try {
+    sessionChannel()?.postMessage({ state } satisfies SessionSyncMessage)
+  } catch {
+    // BroadcastChannel puede no existir (SSR, entornos viejos)
   }
 }
 
@@ -202,17 +235,17 @@ function hydrateFromCookies(): void {
 }
 
 /**
- * Guarda la sesión. `refreshToken`: string = modo web (se guarda y la sesión pasa a ser renovable); `null` = login de CAJA
- * (se descarta cualquier refresh token: la caja usa su sesión de dispositivo, nunca el refresh web); undefined = renovación
- * (conserva lo que haya).
+ * Guarda la sesión. `refreshToken`: string o `true` = modo web (sesión renovable por cookie HttpOnly; el token
+ * NO se escribe en localStorage); `null` = login de CAJA (se descarta cualquier refresh web: la caja usa su
+ * sesión de dispositivo); undefined = renovación (conserva lo que haya).
  */
-export function setSession(jwt: string, user: User, refreshToken?: string | null, deviceUntilMs?: number | null): void {
+export function setSession(jwt: string, user: User, refreshToken?: string | boolean | null, deviceUntilMs?: number | null): void {
   const payload = decodeJwtExp(jwt)
   if (!payload) throw new Error('[sessionManager] JWT malformado')
 
   sessionLostHandled = false
-  if (refreshToken) storeRefreshToken(refreshToken)
-  else if (refreshToken === null) removeRefreshToken()
+  if (refreshToken) enableWebRefresh()
+  else if (refreshToken === null) disableWebRefresh()
   const userJson = JSON.stringify(user)
   sessionStorage.setItem(TOKEN_KEY, jwt)
   sessionStorage.setItem(USER_KEY, userJson)
@@ -220,6 +253,7 @@ export function setSession(jwt: string, user: User, refreshToken?: string | null
   // Una renovación de caja conserva el fin de la sesión ya conocido si no trae uno nuevo.
   const until = deviceUntilMs ?? deviceSessionUntil()
   if (until) setDeviceSessionUntil(until)
+  if (refreshToken) broadcastSession('renewed')
 }
 
 /**
@@ -250,8 +284,9 @@ export function clearSession(): void {
   } catch {
     // ignorar
   }
-  removeRefreshToken()
+  disableWebRefresh()
   clearCookies()
+  broadcastSession('cleared')
 }
 
 export function getAuthToken(): string | null {
@@ -276,9 +311,12 @@ export function getSessionExpiry(): number | null {
   }
 }
 
-/** Refresh token actual (para el logout contra el backend). Siempre null en una caja. */
+/**
+ * Token legacy aún en localStorage (migración). Siempre null en una caja y tras un login web nuevo:
+ * el refresh vigente vive en la cookie HttpOnly, ilegible para JS.
+ */
 export function getStoredRefreshToken(): string | null {
-  return getRefreshToken()
+  return readLegacyRefreshToken()
 }
 
 /** Authorization header for the current session, or an empty object when there is none. */
@@ -320,15 +358,21 @@ function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms))
 }
 
-type Attempt = { kind: 'ok'; accessToken: string; refreshToken: string } | { kind: 'fail'; reason: 'replaced' | 'invalid' | 'network' }
+type Attempt = { kind: 'ok'; accessToken: string } | { kind: 'fail'; reason: 'replaced' | 'invalid' | 'network' }
 
-async function callRefreshEndpoint(refreshToken: string): Promise<Attempt> {
+/**
+ * Renueva con la cookie HttpOnly. Si todavía hay un `omero_refresh_token` legacy, se manda UNA vez en el body
+ * (el backend lo acepta) y, si la red no falló, se borra de localStorage.
+ */
+async function callRefreshEndpoint(): Promise<Attempt> {
+  const legacy = readLegacyRefreshToken()
   let res: Response
   try {
     res = await fetch('/api/auth/refresh', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken }),
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', [REFRESH_CSRF_HEADER]: '1' },
+      body: JSON.stringify(legacy ? { refreshToken: legacy } : {}),
     })
   } catch {
     return { kind: 'fail', reason: 'network' }
@@ -343,12 +387,16 @@ async function callRefreshEndpoint(refreshToken: string): Promise<Attempt> {
 
   if (res.ok) {
     const data = body?.data ?? body
-    if (data?.accessToken && data?.refreshToken && decodeJwtExp(data.accessToken)) {
-      return { kind: 'ok', accessToken: data.accessToken, refreshToken: data.refreshToken }
+    if (data?.accessToken && decodeJwtExp(data.accessToken)) {
+      if (legacy) clearLegacyRefreshToken()
+      webRefreshActive = true
+      return { kind: 'ok', accessToken: data.accessToken }
     }
     return { kind: 'fail', reason: 'network' } // respuesta inesperada: no se cierra la sesión
   }
+  // 401 definitivo: el token legacy ya no sirve; no reintentar con él.
   if (res.status === 401) {
+    if (legacy) clearLegacyRefreshToken()
     return { kind: 'fail', reason: body?.code === 'SESSION_REPLACED' ? 'replaced' : 'invalid' }
   }
   return { kind: 'fail', reason: 'network' } // 5xx, 429, 403 del proxy, etc.: transitorio
@@ -366,12 +414,10 @@ async function doRefresh(staleToken?: string): Promise<RefreshResult> {
   }
 
   for (let attempt = 0; ; attempt++) {
-    const refreshToken = getRefreshToken()
-    if (!refreshToken) return { ok: false, reason: 'none' }
+    if (!hasRefreshToken()) return { ok: false, reason: 'none' }
 
-    const result = await callRefreshEndpoint(refreshToken)
+    const result = await callRefreshEndpoint()
     if (result.kind === 'ok') {
-      storeRefreshToken(result.refreshToken) // el refresh token rota: siempre se guarda el nuevo
       try {
         sessionStorage.setItem(TOKEN_KEY, result.accessToken)
       } catch {
@@ -384,6 +430,7 @@ async function doRefresh(staleToken?: string): Promise<RefreshResult> {
         // ignorar
       }
       writeSessionCookies(result.accessToken, userJson)
+      broadcastSession('renewed')
       return { ok: true }
     }
     if (result.reason !== 'network') return { ok: false, reason: result.reason }
@@ -529,11 +576,10 @@ export function startSessionRenewal(): () => void {
     markActivity()
   }
 
-  const onStorage = (e: StorageEvent) => {
-    if (e.key !== REFRESH_KEY) return
-    if (e.newValue) {
+  const onSync = (e: MessageEvent<SessionSyncMessage>) => {
+    if (e.data?.state === 'renewed') {
       currentJwt() // adopta el JWT que la otra pestaña dejó en la cookie
-    } else {
+    } else if (e.data?.state === 'cleared') {
       handleSessionLost(null) // otra pestaña cerró sesión (o la perdió)
     }
   }
@@ -541,7 +587,8 @@ export function startSessionRenewal(): () => void {
   const interval = setInterval(tick, TICK_MS)
   document.addEventListener('visibilitychange', onVisible)
   window.addEventListener('focus', onVisible)
-  window.addEventListener('storage', onStorage)
+  const channel = sessionChannel()
+  channel?.addEventListener('message', onSync)
   const opts = { passive: true } as AddEventListenerOptions
   const events = ['pointerdown', 'keydown', 'scroll'] as const
   events.forEach(ev => window.addEventListener(ev, onActivity, opts))
@@ -550,7 +597,7 @@ export function startSessionRenewal(): () => void {
     clearInterval(interval)
     document.removeEventListener('visibilitychange', onVisible)
     window.removeEventListener('focus', onVisible)
-    window.removeEventListener('storage', onStorage)
+    channel?.removeEventListener('message', onSync)
     events.forEach(ev => window.removeEventListener(ev, onActivity, opts))
   }
   return stopSessionRenewal
