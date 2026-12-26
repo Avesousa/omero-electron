@@ -15,7 +15,7 @@ export function AboutOmero() {
   const links = [
     { ...OMERO_LINKS.whatsapp, icon: MessageCircle, note: 'Estamos las 24 horas' },
     { ...OMERO_LINKS.instagram, icon: Instagram, note: 'Instagram' },
-    { ...OMERO_LINKS.help, icon: LifeBuoy, note: 'Preguntas frecuentes' },
+    { ...OMERO_LINKS.help, icon: LifeBuoy, note: 'Cómo seguir desde la web' },
   ]
 
   return (

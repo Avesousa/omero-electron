@@ -16,8 +16,8 @@ export const devicePlatform = (): string => Capacitor.getPlatform()
 /** Canales de Omero que se muestran en Configuración. El WhatsApp es el mismo de soporte del panel web. */
 export const OMERO_LINKS = {
   instagram: { label: '@omero.ar', url: 'https://www.instagram.com/omero.ar/' },
-  // Ayuda, y no la portada: la app no lleva a precios ni a formas de pagar (lo piden las tiendas).
-  help: { label: 'Ayuda de Omero', url: 'https://www.omero.ar/preguntas-frecuentes' },
+  // Página de la landing hecha para las apps: sin precios ni formas de pagar (lo piden las tiendas).
+  help: { label: 'Ayuda de Omero', url: 'https://www.omero.ar/desde-la-app' },
   whatsapp: {
     label: 'Soporte por WhatsApp',
     url: `https://wa.me/5491178170739?text=${encodeURIComponent('Hola, necesito ayuda con Omero Caja')}`,
