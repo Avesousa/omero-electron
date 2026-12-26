@@ -42,7 +42,7 @@ omero-electron/
 │   ├── src/app/api/_local/health # Readiness local (Electron / Railway)
 │   ├── src/lib/{runtime,backend-proxy,data-layer}.ts
 │   ├── src/lib/catalog/          # caché SQLite del catálogo (solo desktop)
-│   ├── Dockerfile, railway.toml  # Modo web en Railway (Root Directory = web/)
+│   ├── Dockerfile                # Modo web (Root Directory = web/)
 │   └── .env.example
 ├── scripts/
 │   ├── prepare-frontend.mjs      # web/.next/standalone → resources/frontend
@@ -139,7 +139,7 @@ CI: el workflow `installer.yml` se dispara con tags `v*.*.*` y requiere la **var
 
 ## ☁️ Modo web en Railway
 
-Servicio nuevo con **Root Directory = `web/`** (usa `web/Dockerfile` y `web/railway.toml`). Variables:
+Servicio nuevo con **Root Directory = `web/`** (usa `web/Dockerfile`). Variables:
 
 | Variable | Valor |
 |---|---|

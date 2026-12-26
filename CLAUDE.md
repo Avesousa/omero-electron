@@ -65,7 +65,7 @@ web/                          Next.js 16 (ESM, standalone). Su propio package.js
 ├── src/lib/device/           sesión de la caja: estado, cliente, token-provider (ver sección abajo)
 ├── src/lib/catalog/          caché SQLite del catálogo (ver sección abajo)
 ├── src/instrumentation*.ts   valida entorno al arrancar (process.exit(1) si es inválido)
-└── Dockerfile, railway.toml  modo web
+└── Dockerfile                modo web
 ```
 
 ### Proxy `/api/*` (web/src/lib/backend-proxy.ts)
@@ -296,7 +296,7 @@ Fase 1 de separar el POS del admin: `omero-electron` contiene el Next del POS (`
 - `web/src/app/api/[...path]/route.ts` y `api/%5Flocal/health/route.ts` — proxy y readiness local.
 - `main/process-manager.ts`, `main/config.ts`, `main/build-config.ts` — Electron levanta el Next local; `resolveBackendUrl()`.
 - `scripts/prepare-frontend.mjs`, `scripts/write-build-config.mjs` — empaquetado del instalador.
-- `web/Dockerfile`, `web/railway.toml`, `.github/workflows/installer.yml`.
+- `web/Dockerfile`, `.github/workflows/installer.yml`.
 
 #### Technical decisions
 - Proxy como route handler en runtime (no `rewrites`): permite override de `BACKEND_URL` en desktop y es la base de las fases 2-3.
