@@ -259,7 +259,7 @@ No definir `NEXT_PUBLIC_API_URL` en el POS (mismo origen + proxy).
 ## Build Targets
 
 - **Windows**: `release/omero-pos-setup.exe` (NSIS x64). **macOS**: `release/omero-pos.dmg` (universal).
-- Sin firma de código. CI: `.github/workflows/installer.yml` (tags `v*.*.*`), requiere la variable de repo `OMERO_DEFAULT_BACKEND_URL`.
+- Sin firma de código. CI: `.github/workflows/installer.yml` (tags `v*.*.*`); publica en DonWeb (`https://downloads.omero.ar/pos/` o `.../pos/beta/`). Requiere `OMERO_BACKEND_URL_PRODUCTION` / `OMERO_BACKEND_URL_BETA` y secrets `DONWEB_SSH_*`.
 
 ## Key Gotchas
 
@@ -271,7 +271,7 @@ No definir `NEXT_PUBLIC_API_URL` en el POS (mismo origen + proxy).
 - **No usar `npm ci --omit=optional`** en el Dockerfile del POS: omite TODAS las optionals, incluidas las binarias de Tailwind 4 (`lightningcss-*`) y de SWC de Next, y rompe el build.
 - **`resources/` en macOS** es `Contents/Resources`, no `dirname(exe)/resources`: usar siempre `RESOURCES_DIR` (`main/paths.ts`). La fase 1 asumía Windows.
 - **SQLite y orden:** `upsert` usa `ON CONFLICT DO UPDATE`; `INSERT OR REPLACE` borra y reinserta la fila y la mueve al final, alterando el orden de la lista del backend.
-- **Auto-updater** de Electron sigue inactivo (`publish: null`); requiere code signing.
+- **Auto-updater** consulta el feed genérico en `downloads.omero.ar` (solo avisa; sin firma de código no instala solo).
 - Solo F1 se bloquea en Electron; el resto del filtrado está en el renderer (`useKeyboard.electron.ts`).
 - Windows: `javaw.exe`/JRE ya no existen; no debe aparecer ningún proceso `java`.
 - **Puerto y errores de arranque:** el usuario final no es técnico; nada de puertos/logs en los diálogos. `listen UNKNOWN 127.0.0.1:3000` se vio en Windows aunque el sondeo del main decía libre → por eso el reintento en otro puerto. El splash es `alwaysOnTop` y tapaba el diálogo de error (parecía colgado): `failStartup` lo destruye antes. Hay `requestSingleInstanceLock` (antes el "puerto en uso" hacía de guardia). Logs: `%APPDATA%\omero-pos\logs\main.log` (ver README, "Soporte y logs").
