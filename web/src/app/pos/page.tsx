@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef } from 'react'
 import type { CartItem, InputMode, DeleteModalState, Product } from './types'
-import { STRINGS, MOCK_PRODUCTS } from './constants'
+import { STRINGS } from './constants'
 
 // Components
 import {

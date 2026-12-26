@@ -128,9 +128,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setSessionConflict(null)
       const { accessToken: jwt, refreshToken, user } = result.data
       // Caja (identidad de dispositivo registrada por el servidor local): el refresh token que venga NO se usa (se descarta);
-      // su sesión es la de dispositivo. Sin caja (modo web): sesión renovable con refresh token.
+      // su sesión es la de dispositivo. Sin caja (modo web): sesión renovable; el refresh vive en la cookie HttpOnly
+      // (el JSON puede traer o no `refreshToken`).
       const device = await isDeviceMode()
-      setSession(jwt, user, device ? null : refreshToken)
+      setSession(jwt, user, device ? null : (refreshToken ?? true))
       if (device) void syncDeviceSessionCookie()
       else startSessionRenewal()
       // Recuerda el negocio de esta caja y si ofrece clave numérica (los próximos logins pueden usarla). No espera.
@@ -172,10 +173,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // volver a iniciar sesión con conexión).
       const pending = await pendingOutboxCount()
       if (pending > 0 && typeof window !== 'undefined' && !window.confirm(logoutWarning(pending))) return
-      // Modo web: revoca la sesión en el backend (best effort, con el refresh token antes de limpiar). La caja no tiene refresh
-      // token: su logout es `deviceLogout`.
-      const refreshToken = hasRefreshToken() ? getStoredRefreshToken() : null
-      if (refreshToken) void postLogout(refreshToken)
+      // Modo web: revoca la sesión en el backend (best effort) y deja que el proxy reenvíe la cookie HttpOnly.
+      // Un token legacy en localStorage se manda solo si todavía existe. La caja no tiene refresh web: su logout es `deviceLogout`.
+      if (hasRefreshToken()) void postLogout(getStoredRefreshToken())
       stopSessionRenewal()
       deviceLogout() // desktop: la caja sigue registrada (sube lo pendiente) pero renovar exigirá un nuevo login
       wipeLocalCatalogCache() // desktop: borra la caché SQLite del tenant (antes de limpiar el token). Solo logout explícito.
