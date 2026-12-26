@@ -41,6 +41,23 @@ android {
             }
         }
     }
+    // Dos apps que pueden convivir en el mismo celular: "Omero Caja Beta" (backend de develop) y "Omero Caja"
+    // (producción, la de las tiendas). El servidor de cada una sale de mobile/.env.beta y mobile/.env.produccion.
+    flavorDimensions "ambiente"
+    productFlavors {
+        beta {
+            dimension "ambiente"
+            applicationIdSuffix ".beta"
+            versionNameSuffix "-beta"
+            resValue "string", "app_name", "Omero Caja Beta"
+            resValue "string", "title_activity_main", "Omero Caja Beta"
+        }
+        produccion {
+            dimension "ambiente"
+            resValue "string", "app_name", "Omero Caja"
+            resValue "string", "title_activity_main", "Omero Caja"
+        }
+    }
     buildTypes {
         release {
             if (hasReleaseSigning) signingConfig signingConfigs.release

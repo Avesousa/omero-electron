@@ -3,14 +3,16 @@
 # Se corre en una Mac con Xcode. No publica nada en el App Store: TestFlight es solo para probadores
 # y cada build dura 90 días.
 #
-#   cd mobile && cp .env.example .env        (VITE_API_URL con el backend de beta, en https)
-#   cp .env.ios.example .env.ios             (y completá APPLE_TEAM_ID)
-#   npm install
-#   npm run ios:archivo      → arma mobile/ios/App/build/OmeroCaja.xcarchive, sin subir nada
-#   npm run ios:testflight   → arma y sube el build a App Store Connect para TestFlight
+#   bash scripts/build-ios.sh [archivo|testflight] [beta|produccion]
+#   npm run ios:archivo                → arma "Omero Caja Beta" sin subir nada
+#   npm run ios:testflight             → arma "Omero Caja Beta" (backend de .env.beta) y la sube a TestFlight
+#   npm run ios:testflight:produccion  → arma "Omero Caja" (backend de .env.produccion) y la sube a TestFlight
 #
-# Requisitos: macOS, Xcode con tu cuenta de Apple Developer (Xcode > Settings > Accounts), CocoaPods,
-# Node 24+ y la app "Omero Caja" creada en App Store Connect con el bundle ar.omero.caja.
+# Antes: cp .env.beta.example .env.beta / cp .env.produccion.example .env.produccion (VITE_API_URL en https),
+# cp .env.ios.example .env.ios (APPLE_TEAM_ID) y npm install.
+#
+# Requisitos: macOS, Xcode con tu cuenta de Apple Developer (Xcode > Settings > Accounts), CocoaPods, Node 24+
+# y cada app creada en App Store Connect: "Omero Caja" (ar.omero.caja) y "Omero Caja Beta" (ar.omero.caja.beta).
 #
 # Variables opcionales:
 #   OMERO_BUILD_NUMBER   número de build (por defecto AAMMDDhhmm, siempre crece)
@@ -19,16 +21,23 @@ set -euo pipefail
 
 main() {
 MODE="${1:-archivo}"
-case "$MODE" in archivo|testflight) ;; *) echo "Uso: build-ios.sh [archivo|testflight]"; exit 1 ;; esac
+AMBIENTE="${2:-beta}"
+case "$MODE" in archivo|testflight) ;; *) echo "Uso: build-ios.sh [archivo|testflight] [beta|produccion]"; exit 1 ;; esac
+case "$AMBIENTE" in beta|produccion) ;; *) echo "Uso: build-ios.sh [archivo|testflight] [beta|produccion]"; exit 1 ;; esac
 cd "$(dirname "$0")/.."
 
 falta() { printf "\033[31m✖ %s\033[0m\n" "$*"; exit 1; }
 
-BUNDLE_ID="ar.omero.caja"
+if [ "$AMBIENTE" = beta ]; then
+  BUNDLE_ID="ar.omero.caja.beta"; APP_LABEL="Omero Caja Beta"; ARCHIVE_NAME="OmeroCajaBeta"
+else
+  BUNDLE_ID="ar.omero.caja"; APP_LABEL="Omero Caja"; ARCHIVE_NAME="OmeroCaja"
+fi
+ENV_FILE=".env.$AMBIENTE"
 WORKSPACE="ios/App/App.xcworkspace"
 SCHEME="App"
 BUILD_DIR="ios/App/build"
-ARCHIVE="$BUILD_DIR/OmeroCaja.xcarchive"
+ARCHIVE="$BUILD_DIR/$ARCHIVE_NAME.xcarchive"
 
 # ─── Requisitos ────────────────────────────────────────────────
 [ "$(uname)" = "Darwin" ] || falta "La app de iPhone solo se puede armar en una Mac con Xcode."
@@ -40,11 +49,11 @@ node -e 'process.exit(+process.versions.node.split(".")[0] >= 24 ? 0 : 1)' || fa
 [ -d node_modules ] || falta "Faltan las dependencias: corré npm install en mobile/."
 [ -d ios/App ] || falta "No está el proyecto de iPhone (mobile/ios). Viene en la rama feature/caja-android-pulido."
 
-[ -f .env ] || falta "Falta mobile/.env: copiá .env.example y completá VITE_API_URL."
-API_URL="$(grep -E '^VITE_API_URL=' .env | tail -1 | cut -d= -f2- | tr -d '"'"'"' ')"
+[ -f "$ENV_FILE" ] || falta "Falta mobile/$ENV_FILE: copiá $ENV_FILE.example y completá VITE_API_URL."
+API_URL="$(grep -E '^VITE_API_URL=' "$ENV_FILE" | tail -1 | cut -d= -f2- | tr -d '"'"'"' ')"
 case "$API_URL" in
   https://*) ;;
-  "") falta "Completá VITE_API_URL en mobile/.env." ;;
+  "") falta "Completá VITE_API_URL en mobile/$ENV_FILE." ;;
   *) falta "En iPhone VITE_API_URL tiene que ser https y no apuntar a tu máquina ($API_URL)." ;;
 esac
 
@@ -69,7 +78,7 @@ run_xcodebuild() {
 }
 
 # ─── Armado ────────────────────────────────────────────────────
-printf "▶ Build web (API: %s)\n" "$API_URL"; npm run build
+printf "▶ Build web de %s (API: %s)\n" "$APP_LABEL" "$API_URL"; npm run "build:$AMBIENTE"
 grep -rqs "$API_URL" dist/assets || falta "El build no apunta a $API_URL: revisá mobile/.env."
 printf "\n▶ Copiar a iPhone\n"; npx cap copy ios
 if [ -z "${SKIP_PODS:-}" ]; then
@@ -90,6 +99,8 @@ run_xcodebuild "$BUILD_DIR/archive.log" \
   -archivePath "$ARCHIVE" \
   -allowProvisioningUpdates \
   DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+  PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
+  OMERO_APP_NAME="$APP_LABEL" \
   CODE_SIGN_STYLE=Automatic \
   MARKETING_VERSION="$VERSION_NAME" \
   CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
@@ -132,7 +143,7 @@ run_xcodebuild "$BUILD_DIR/export.log" -exportArchive \
   -exportPath "$BUILD_DIR/export" \
   -allowProvisioningUpdates
 printf "\n\033[32m✔ Subido el build %s (%s).\033[0m\n" "$VERSION_NAME" "$BUILD_NUMBER"
-echo "  En unos minutos aparece en App Store Connect > Omero Caja > TestFlight."
+echo "  En unos minutos aparece en App Store Connect > $APP_LABEL > TestFlight."
 echo "  Probadores internos (de tu equipo): lo ven enseguida. Externos: el primer build pasa una revisión corta de Apple."
 echo "  Cada probador instala la app TestFlight y entra con la invitación. El build dura 90 días."
 }

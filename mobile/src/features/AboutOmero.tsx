@@ -1,11 +1,11 @@
 import { ChevronRight, Globe, Instagram, MessageCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import logo from '../assets/omero-icono.png'
-import { OMERO_LINKS } from '../config'
+import { APP_FLAVOR, APP_NAME, OMERO_LINKS } from '../config'
 import { tap } from '../native/haptics'
 import { appVersionInfo } from '../native/appInfo'
 
-/** Identificación de la app en Ajustes: logo, versión y los canales de Omero. */
+/** Identificación de la app en Configuración: logo, versión y los canales de Omero. */
 export function AboutOmero() {
   const [v, setV] = useState<{ version: string; build: string | null } | null>(null)
   useEffect(() => {
@@ -23,7 +23,10 @@ export function AboutOmero() {
       <div className="flex items-center gap-4 p-4">
         <img src={logo} alt="" className="size-14 rounded-2xl shadow-card" draggable={false} />
         <div className="min-w-0">
-          <p className="text-lg font-bold">Omero Caja</p>
+          <p className="flex items-center gap-2 text-lg font-bold">
+            {APP_NAME.replace(' Beta', '')}
+            {APP_FLAVOR === 'beta' && <span className="rounded-full bg-warn-soft px-2 py-0.5 text-xs font-bold text-warn">BETA</span>}
+          </p>
           <p className="text-sm text-ink-3">
             Versión {v?.version ?? '…'}
             {v?.build && <span className="text-ink-4"> · build {v.build}</span>}

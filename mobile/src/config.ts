@@ -5,11 +5,15 @@ export const API_URL: string = (import.meta.env.VITE_API_URL ?? '').replace(/\/+
 
 export const APP_VERSION: string = import.meta.env.VITE_APP_VERSION ?? '0.1.0'
 
+/** beta = "Omero Caja Beta" (backend de develop); produccion = "Omero Caja". Sale del modo con que se armó la app. */
+export const APP_FLAVOR: 'beta' | 'produccion' = import.meta.env.VITE_APP_FLAVOR === 'produccion' ? 'produccion' : 'beta'
+export const APP_NAME = APP_FLAVOR === 'beta' ? 'Omero Caja Beta' : 'Omero Caja'
+
 
 /** Plataforma con la que la caja se registra en el backend (DeviceInfo.platform): android, ios o web al probar. */
 export const devicePlatform = (): string => Capacitor.getPlatform()
 
-/** Canales de Omero que se muestran en Ajustes. El WhatsApp es el mismo de soporte del panel web. */
+/** Canales de Omero que se muestran en Configuración. El WhatsApp es el mismo de soporte del panel web. */
 export const OMERO_LINKS = {
   instagram: { label: '@omero.ar', url: 'https://www.instagram.com/omero.ar/' },
   web: { label: 'omero.ar', url: 'https://omero.ar' },

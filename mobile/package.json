@@ -16,11 +16,16 @@
     "cap:sync:ios": "npm run build && cap sync ios",
     "ios:open": "cap open ios",
     "android:open": "cap open android",
-    "apk:beta": "bash scripts/build-apk.sh",
-    "apk:prueba": "bash scripts/build-apk.sh",
+    "apk:beta": "bash scripts/build-apk.sh beta",
+    "apk:prueba": "bash scripts/build-apk.sh beta",
     "apk:clave": "bash scripts/crear-clave-prueba.sh",
-    "ios:archivo": "bash scripts/build-ios.sh archivo",
-    "ios:testflight": "bash scripts/build-ios.sh testflight"
+    "ios:archivo": "bash scripts/build-ios.sh archivo beta",
+    "ios:testflight": "bash scripts/build-ios.sh testflight beta",
+    "build:beta": "tsc -b && vite build --mode beta",
+    "build:produccion": "tsc -b && vite build --mode produccion",
+    "apk:produccion": "bash scripts/build-apk.sh produccion",
+    "aab:tienda": "bash scripts/build-apk.sh produccion aab",
+    "ios:testflight:produccion": "bash scripts/build-ios.sh testflight produccion"
   },
   "dependencies": {
     "@capacitor-mlkit/barcode-scanning": "^8.2.2",

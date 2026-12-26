@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import logo from '../../assets/omero-icono.png'
+import { APP_NAME } from '../../config'
 import { ThemeSwitch } from '../../ui/ThemeSwitch'
 
 /** Marco común de las pantallas de entrada: marca arriba, tarjeta con el formulario y pie. */
@@ -33,7 +34,7 @@ export function AuthLayout({
         <div className="rounded-3xl bg-surface p-5 shadow-card ring-1 ring-line">{children}</div>
         {footer && <div className="text-center text-ink-2">{footer}</div>}
       </div>
-      <p className="text-center text-xs text-ink-4">Omero Caja · omero.ar</p>
+      <p className="text-center text-xs text-ink-4">{APP_NAME} · omero.ar</p>
     </div>
   )
 }

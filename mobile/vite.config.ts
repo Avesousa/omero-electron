@@ -8,14 +8,18 @@ import { fileURLToPath, URL } from 'node:url'
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
 process.env.VITE_APP_VERSION ??= pkg.version
 
-export default defineConfig({
-  plugins: [react(), tailwindcss()],
-  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-  build: { outDir: 'dist', sourcemap: false, target: 'es2020' },
-  server: { port: 5173, host: true },
-  test: {
-    environment: 'node',
-    globals: true,
-    include: ['src/**/*.test.{ts,tsx}'],
-  },
+export default defineConfig(({ mode }) => {
+  // beta = "Omero Caja Beta" (backend de develop); produccion = "Omero Caja" (el de las tiendas).
+  process.env.VITE_APP_FLAVOR ??= mode === 'produccion' ? 'produccion' : 'beta'
+  return {
+    plugins: [react(), tailwindcss()],
+    resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+    build: { outDir: 'dist', sourcemap: false, target: 'es2020' },
+    server: { port: 5173, host: true },
+    test: {
+      environment: 'node',
+      globals: true,
+      include: ['src/**/*.test.{ts,tsx}'],
+    },
+  }
 })
