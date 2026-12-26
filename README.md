@@ -42,7 +42,7 @@ omero-electron/
 │   ├── src/app/api/_local/health # Readiness local (Electron / Railway)
 │   ├── src/lib/{runtime,backend-proxy,data-layer}.ts
 │   ├── src/lib/catalog/          # caché SQLite del catálogo (solo desktop)
-│   ├── Dockerfile, railway.toml  # Modo web en Railway (Root Directory = web/)
+│   ├── Dockerfile                # Modo web (Root Directory = web/)
 │   └── .env.example
 ├── scripts/
 │   ├── prepare-frontend.mjs      # web/.next/standalone → resources/frontend
@@ -132,14 +132,16 @@ Los artefactos se generan en `release/`:
 - **macOS**: `omero-pos.dmg`
 - **Windows**: `omero-pos-setup.exe`
 
-CI: el workflow `installer.yml` se dispara con tags `v*.*.*` y requiere la **variable de repositorio**
-`OMERO_DEFAULT_BACKEND_URL`.
+CI: el workflow `installer.yml` se dispara con tags `v*.*.*`, sincroniza la versión de `package.json` con el tag
+y publica instaladores + feed de updates en `https://downloads.omero.ar/pos/` (o `.../pos/beta/` si el tag es
+prerelease). Requiere las variables de repositorio `OMERO_BACKEND_URL_PRODUCTION` / `OMERO_BACKEND_URL_BETA` y los
+secrets `DONWEB_SSH_HOST` y `DONWEB_SSH_KEY` (`DONWEB_SSH_PORT` default `5538`, `DONWEB_SSH_USER` default `root`).
 
 > **Nota**: Los builds son sin firma de código (unsigned). Son aptos para distribución interna directa. Para distribución pública se requiere Apple notarization y Windows Authenticode — ver sección de code signing más abajo.
 
 ## ☁️ Modo web en Railway
 
-Servicio nuevo con **Root Directory = `web/`** (usa `web/Dockerfile` y `web/railway.toml`). Variables:
+Servicio nuevo con **Root Directory = `web/`** (usa `web/Dockerfile`). Variables:
 
 | Variable | Valor |
 |---|---|

@@ -20,10 +20,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Canal por el propio nombre del tag, sin tocar código: "v1.2.0" → producción (Release
-      # estable); "v1.2.0-beta.1" (cualquier sufijo con "-") → beta (Release marcado prerelease).
-      # GitHub excluye los prerelease de /releases/latest, que es lo que usan tanto el autoUpdater
-      # como el endpoint /pos-download de omero — así el canal beta nunca se cuela en producción.
+      # Canal por el propio nombre del tag, sin tocar código: "v1.2.0" → producción;
+      # "v1.2.0-beta.1" (cualquier sufijo con "-") → beta. El feed de electron-updater y los
+      # instaladores se publican en https://downloads.omero.ar/pos/ (estable) o .../pos/beta/
+      # (prerelease), así el canal beta nunca se cuela en producción aunque el repo sea privado.
       - name: Determine release channel
         id: channel
         shell: bash
@@ -31,9 +31,13 @@ jobs:
           if [[ "${{ github.ref_name }}" == *-* ]]; then
             echo "channel=beta" >> "$GITHUB_OUTPUT"
             echo "prerelease=true" >> "$GITHUB_OUTPUT"
+            echo "update_url=https://downloads.omero.ar/pos/beta/" >> "$GITHUB_OUTPUT"
+            echo "remote_dir=/opt/omero-downloads/pos/beta" >> "$GITHUB_OUTPUT"
           else
             echo "channel=production" >> "$GITHUB_OUTPUT"
             echo "prerelease=false" >> "$GITHUB_OUTPUT"
+            echo "update_url=https://downloads.omero.ar/pos/" >> "$GITHUB_OUTPUT"
+            echo "remote_dir=/opt/omero-downloads/pos" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/setup-node@v4
@@ -91,21 +95,73 @@ jobs:
         env:
           BETTERSTACK_TOKEN: ${{ secrets.BETTERSTACK_TOKEN }}
 
+      # package.json queda en 1.0.0 en el repo: la versión real es el tag. Sin este paso
+      # latest.yml / latest-mac.yml salen con 1.0.0 y el auto-updater nunca ve un upgrade.
+      - name: Sync package.json version with git tag
+        shell: bash
+        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
+
       # Variables de repositorio (Settings → Secrets and variables → Actions → Variables):
       # OMERO_BACKEND_URL_PRODUCTION / OMERO_BACKEND_URL_BETA = origen del omero-backend de Railway
       # para cada canal. La app instalada usa la que corresponda por defecto; se puede pisar con la
       # variable de entorno BACKEND_URL. `build:win` encadena: build:config → fetch:native (binarios
       # de better-sqlite3 con checksum fijado) → build:web → prepare:frontend → verify:native (carga
       # el binario con el ABI REAL de Electron; falla si no).
+      # POS_UPDATE_URL queda embebido en app-update.yml (provider generic).
       - name: Build installer
         run: npm run build:win
         env:
           OMERO_DEFAULT_BACKEND_URL: ${{ steps.channel.outputs.channel == 'beta' && vars.OMERO_BACKEND_URL_BETA || vars.OMERO_BACKEND_URL_PRODUCTION }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          POS_UPDATE_URL: ${{ steps.channel.outputs.update_url }}
 
-      # latest.yml + .blockmap: metadata que electron-updater necesita para detectar la versión nueva
-      # (autoUpdater en modo "solo avisar", ver main/main.ts). Sin esto el chequeo de updates no encuentra nada.
-      - name: Upload installer to GitHub Release
+      # Publicación primaria: VPS DonWeb. Instalador y .blockmap primero; latest.yml al final
+      # (archivo temporal + mv) para que un cliente nunca lea un manifiesto que apunta a un
+      # instalador a medio subir. Secrets: DONWEB_SSH_HOST, DONWEB_SSH_KEY; opcionales
+      # DONWEB_SSH_PORT (default 5538) y DONWEB_SSH_USER (default root).
+      - name: Upload installer to DonWeb
+        shell: bash
+        env:
+          DONWEB_SSH_HOST: ${{ secrets.DONWEB_SSH_HOST }}
+          DONWEB_SSH_PORT: ${{ secrets.DONWEB_SSH_PORT }}
+          DONWEB_SSH_USER: ${{ secrets.DONWEB_SSH_USER }}
+          DONWEB_SSH_KEY: ${{ secrets.DONWEB_SSH_KEY }}
+          REMOTE_DIR: ${{ steps.channel.outputs.remote_dir }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DONWEB_SSH_HOST}" ] || [ -z "${DONWEB_SSH_KEY}" ]; then
+            echo "Faltan secrets DONWEB_SSH_HOST y/o DONWEB_SSH_KEY"
+            exit 1
+          fi
+          PORT="${DONWEB_SSH_PORT:-5538}"
+          SSH_USER="${DONWEB_SSH_USER:-root}"
+          KEY_FILE="${RUNNER_TEMP}/donweb_ssh_key"
+          mkdir -p "${RUNNER_TEMP}"
+          printf '%s\n' "$DONWEB_SSH_KEY" > "$KEY_FILE"
+          chmod 600 "$KEY_FILE"
+          mkdir -p ~/.ssh
+          ssh-keyscan -p "$PORT" -H "$DONWEB_SSH_HOST" >> ~/.ssh/known_hosts
+          SSH_OPTS=(-i "$KEY_FILE" -p "$PORT" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes)
+          SCP_OPTS=(-i "$KEY_FILE" -P "$PORT" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes)
+          REMOTE="${SSH_USER}@${DONWEB_SSH_HOST}"
+          ssh "${SSH_OPTS[@]}" "$REMOTE" "mkdir -p '${REMOTE_DIR}'"
+          shopt -s nullglob
+          artifacts=(release/omero-pos-setup.exe release/*.blockmap)
+          if [ ! -f release/omero-pos-setup.exe ]; then
+            echo "No está release/omero-pos-setup.exe"
+            exit 1
+          fi
+          if [ ! -f release/latest.yml ]; then
+            echo "No está release/latest.yml"
+            exit 1
+          fi
+          scp "${SCP_OPTS[@]}" "${artifacts[@]}" "${REMOTE}:${REMOTE_DIR}/"
+          scp "${SCP_OPTS[@]}" release/latest.yml "${REMOTE}:${REMOTE_DIR}/latest.yml.tmp"
+          ssh "${SSH_OPTS[@]}" "$REMOTE" "mv -f '${REMOTE_DIR}/latest.yml.tmp' '${REMOTE_DIR}/latest.yml'"
+
+      # Archivo opcional en GitHub Releases (queda privado cuando el repo sea privado).
+      # No debe tumbar el job si DonWeb ya publicó bien.
+      - name: Archive installer on GitHub Release
+        continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
           prerelease: ${{ steps.channel.outputs.prerelease == 'true' }}
@@ -122,6 +178,18 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Determine release channel
+        id: channel
+        shell: bash
+        run: |
+          if [[ "${{ github.ref_name }}" == *-* ]]; then
+            echo "update_url=https://downloads.omero.ar/pos/beta/" >> "$GITHUB_OUTPUT"
+            echo "remote_dir=/opt/omero-downloads/pos/beta" >> "$GITHUB_OUTPUT"
+          else
+            echo "update_url=https://downloads.omero.ar/pos/" >> "$GITHUB_OUTPUT"
+            echo "remote_dir=/opt/omero-downloads/pos" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: actions/setup-node@v4
         with:
@@ -167,16 +235,61 @@ jobs:
         env:
           BETTERSTACK_TOKEN: ${{ secrets.BETTERSTACK_TOKEN }}
 
+      - name: Sync package.json version with git tag
+        shell: bash
+        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
+
       # Mismo canal que decidió build-windows (needs.build-windows.outputs), así los dos
-      # instaladores del mismo tag quedan siempre en el mismo Release y con la misma URL de backend.
+      # instaladores del mismo tag quedan siempre en el mismo directorio y con la misma URL de backend.
       - name: Build installer
         run: npm run build:mac
         env:
           OMERO_DEFAULT_BACKEND_URL: ${{ needs.build-windows.outputs.channel == 'beta' && vars.OMERO_BACKEND_URL_BETA || vars.OMERO_BACKEND_URL_PRODUCTION }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          POS_UPDATE_URL: ${{ steps.channel.outputs.update_url }}
 
       # latest-mac.yml + .blockmap: mismo motivo que en el job de Windows (autoUpdater).
-      - name: Upload installer to GitHub Release
+      - name: Upload installer to DonWeb
+        shell: bash
+        env:
+          DONWEB_SSH_HOST: ${{ secrets.DONWEB_SSH_HOST }}
+          DONWEB_SSH_PORT: ${{ secrets.DONWEB_SSH_PORT }}
+          DONWEB_SSH_USER: ${{ secrets.DONWEB_SSH_USER }}
+          DONWEB_SSH_KEY: ${{ secrets.DONWEB_SSH_KEY }}
+          REMOTE_DIR: ${{ steps.channel.outputs.remote_dir }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DONWEB_SSH_HOST}" ] || [ -z "${DONWEB_SSH_KEY}" ]; then
+            echo "Faltan secrets DONWEB_SSH_HOST y/o DONWEB_SSH_KEY"
+            exit 1
+          fi
+          PORT="${DONWEB_SSH_PORT:-5538}"
+          SSH_USER="${DONWEB_SSH_USER:-root}"
+          KEY_FILE="${RUNNER_TEMP}/donweb_ssh_key"
+          mkdir -p "${RUNNER_TEMP}"
+          printf '%s\n' "$DONWEB_SSH_KEY" > "$KEY_FILE"
+          chmod 600 "$KEY_FILE"
+          mkdir -p ~/.ssh
+          ssh-keyscan -p "$PORT" -H "$DONWEB_SSH_HOST" >> ~/.ssh/known_hosts
+          SSH_OPTS=(-i "$KEY_FILE" -p "$PORT" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes)
+          SCP_OPTS=(-i "$KEY_FILE" -P "$PORT" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes)
+          REMOTE="${SSH_USER}@${DONWEB_SSH_HOST}"
+          ssh "${SSH_OPTS[@]}" "$REMOTE" "mkdir -p '${REMOTE_DIR}'"
+          shopt -s nullglob
+          artifacts=(release/omero-pos.dmg release/*.blockmap)
+          if [ ! -f release/omero-pos.dmg ]; then
+            echo "No está release/omero-pos.dmg"
+            exit 1
+          fi
+          if [ ! -f release/latest-mac.yml ]; then
+            echo "No está release/latest-mac.yml"
+            exit 1
+          fi
+          scp "${SCP_OPTS[@]}" "${artifacts[@]}" "${REMOTE}:${REMOTE_DIR}/"
+          scp "${SCP_OPTS[@]}" release/latest-mac.yml "${REMOTE}:${REMOTE_DIR}/latest-mac.yml.tmp"
+          ssh "${SSH_OPTS[@]}" "$REMOTE" "mv -f '${REMOTE_DIR}/latest-mac.yml.tmp' '${REMOTE_DIR}/latest-mac.yml'"
+
+      - name: Archive installer on GitHub Release
+        continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
           prerelease: ${{ needs.build-windows.outputs.prerelease == 'true' }}

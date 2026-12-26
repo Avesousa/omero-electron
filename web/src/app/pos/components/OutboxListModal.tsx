@@ -24,6 +24,12 @@ function money(n: number | undefined): string {
 }
 
 function describe(item: OutboxItemView): string {
+  if (item.type === 'CASH_SESSION_OPEN') {
+    const opening = money(item.summary.openingAmount ?? undefined)
+    return opening ? `Apertura de caja · fondo ${opening}` : 'Apertura de caja'
+  }
+  if (item.type === 'CASH_SESSION_CLOSING_START') return 'Inicio del cierre de caja'
+  if (item.type === 'CASH_SESSION_CLOSE') return `Cierre de caja · contado ${money(item.summary.countedCash)}`.trim()
   if (item.type === 'EXPENSE') return `Gasto${item.summary.description ? ` · ${item.summary.description}` : ''} ${money(item.summary.amount)}`.trim()
   const products = (item.summary.products ?? []).filter(Boolean).join(', ')
   const count = item.summary.itemCount ?? 0
@@ -38,7 +44,7 @@ interface Props {
 }
 
 /**
- * Ventas y gastos del outbox que todavía no están "cerrados": pendientes de subir, marcados para revisión por el
+ * Operaciones del outbox (ventas, gastos, cobros y caja) que todavía no están "cerradas": pendientes de subir, marcados para revisión por el
  * backend (un administrador los resuelve en el panel) y rechazados. El cajero solo puede marcar como visto un rechazo.
  */
 export function OutboxListModal({ isOpen, onClose, items, onDismiss }: Props) {
@@ -51,7 +57,7 @@ export function OutboxListModal({ isOpen, onClose, items, onDismiss }: Props) {
      
       accent="warning"
       size="lg"
-      title="Ventas y gastos sin cerrar"
+      title="Operaciones sin cerrar"
       subtitle="Se guardaron en esta caja. Las pendientes se suben solas al volver la conexión."
       footer={<ModalButton variant="secondary" onClick={onClose}>ESC - CERRAR</ModalButton>}
     >

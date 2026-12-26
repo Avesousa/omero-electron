@@ -1,7 +1,10 @@
 import type { NextConfig } from 'next'
 import path from 'path'
+import { SECURITY_HEADER_SOURCE, buildSecurityHeaders } from './security-headers'
 
 const nextConfig: NextConfig = {
+  // No anunciar Next.js en las respuestas.
+  poweredByHeader: false,
   // Build autocontenido: lo usa Electron (resources/frontend) y el Dockerfile de Railway.
   // Next 16.3 (dev) genera AGENTS.md/CLAUDE.md en el proyecto; se desactiva para no ensuciar el repo.
   agentRules: false,
@@ -15,6 +18,9 @@ const nextConfig: NextConfig = {
   // El POS es la raíz de este servicio.
   async redirects() {
     return [{ source: '/', destination: '/pos', permanent: false }]
+  },
+  async headers() {
+    return [{ source: SECURITY_HEADER_SOURCE, headers: buildSecurityHeaders() }]
   },
   // OJO: sin `rewrites` para /api/*. El proxy vive en `src/app/api/[...path]/route.ts` y lee
   // BACKEND_URL en *runtime* (los rewrites se resuelven en build y no permitirían override).

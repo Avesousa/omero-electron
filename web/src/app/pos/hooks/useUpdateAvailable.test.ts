@@ -33,10 +33,10 @@ describe('useUpdateAvailable', () => {
     expect(result.current).toBeNull()
 
     act(() => {
-      deliver?.({ version: '1.2.3', url: 'https://github.com/Avesousa/omero-electron/releases/tag/v1.2.3' })
+      deliver?.({ version: '1.2.3', url: 'https://downloads.omero.ar/pos/omero-pos-setup.exe' })
     })
 
-    expect(result.current).toEqual({ version: '1.2.3', url: 'https://github.com/Avesousa/omero-electron/releases/tag/v1.2.3' })
+    expect(result.current).toEqual({ version: '1.2.3', url: 'https://downloads.omero.ar/pos/omero-pos-setup.exe' })
   })
 
   it('se desuscribe al desmontar', () => {
