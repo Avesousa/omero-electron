@@ -11,7 +11,8 @@ export interface User {
 
 export interface LoginData{
   accessToken: string
-  refreshToken: string
+  /** Presente en etapa A; el cliente web ya no lo persiste. Puede faltar cuando el backend deje de devolverlo. */
+  refreshToken?: string
   expiresIn: string
   user: User
   /** Si el negocio ofrece login con clave numérica (backend nuevo; ausente = no). */

@@ -30,9 +30,9 @@ export function isTransportError(error: string | undefined): boolean {
  * Dos mecanismos de sesión que NO se mezclan:
  *  - CAJA de escritorio (identidad de dispositivo): nunca guarda refresh token. Ante un 401 renueva con el servidor local
  *    (`renewSession`, renovación obligatoria) y reintenta UNA vez; un 403 DEVICE_* la corta.
- *  - MODO WEB (sin caja): sesión renovable con refresh token. Ante un 401 renueva (`refreshSession`, single-flight) y reintenta
+ *  - MODO WEB (sin caja): sesión renovable con cookie HttpOnly. Ante un 401 renueva (`refreshSession`, single-flight) y reintenta
  *    UNA vez; si la sesión se perdió (reemplazada / vencida) va a `/login?reason=replaced|expired`.
- * El discriminante es `hasRefreshToken()`: solo un login web lo guarda.
+ * El discriminante es `hasRefreshToken()`: solo un login web deja la cookie-señal.
  */
 export async function apiFetch<T = unknown>(
   path: string,

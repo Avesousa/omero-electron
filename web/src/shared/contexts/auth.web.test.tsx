@@ -63,14 +63,23 @@ afterEach(() => {
 })
 
 describe('AuthProvider — modo web (sin caja)', () => {
-  it('login: guarda el refresh token y la cookie-señal, y arranca la renovación', async () => {
+  it('login: marca la sesión renovable (cookie-señal) sin persistir el refresh en localStorage', async () => {
     postLogin.mockResolvedValue(loginOk('rt-web'))
     await mount()
     await act(async () => { await api.login(creds) })
-    expect(localStorage.getItem('omero_refresh_token')).toBe('rt-web')
+    expect(localStorage.getItem('omero_refresh_token')).toBeNull()
     expect(cookie('omero_has_refresh')).toBe('1')
+    expect(session.hasRefreshToken()).toBe(true)
     expect(syncDeviceSessionCookie).not.toHaveBeenCalled()
     expect(push).toHaveBeenCalledWith('/')
+  })
+
+  it('login sin refreshToken en el JSON igual deja la sesión renovable', async () => {
+    postLogin.mockResolvedValue({ success: true, data: { accessToken: jwt(), expiresIn: '3600', user } })
+    await mount()
+    await act(async () => { await api.login(creds) })
+    expect(cookie('omero_has_refresh')).toBe('1')
+    expect(session.hasRefreshToken()).toBe(true)
   })
 
   it('409 SESSION_ACTIVE: muestra el conflicto (con lastSeenAt) y NO inicia sesión', async () => {
@@ -96,7 +105,8 @@ describe('AuthProvider — modo web (sin caja)', () => {
     await act(async () => { await api.confirmReplaceSession() })
     expect(postLogin).toHaveBeenLastCalledWith({ email: 'a@x.com', password: 'pw', replaceSession: true })
     expect(api.sessionConflict).toBeNull()
-    expect(localStorage.getItem('omero_refresh_token')).toBe('rt-2')
+    expect(cookie('omero_has_refresh')).toBe('1')
+    expect(localStorage.getItem('omero_refresh_token')).toBeNull()
   })
 
   it('dismissSessionConflict cancela y confirmReplaceSession sin conflicto no hace nada', async () => {
@@ -117,12 +127,12 @@ describe('AuthProvider — modo web (sin caja)', () => {
     expect(api.sessionConflict).toBeNull()
   })
 
-  it('logout: revoca la sesión en el backend con el refresh token y limpia todo', async () => {
+  it('logout: revoca la sesión en el backend (cookie) y limpia todo', async () => {
     postLogin.mockResolvedValue(loginOk('rt-web'))
     await mount()
     await act(async () => { await api.login(creds) })
     await act(async () => { api.logout(); await Promise.resolve() })
-    expect(postLogout).toHaveBeenCalledWith('rt-web')
+    expect(postLogout).toHaveBeenCalledWith(null)
     expect(localStorage.getItem('omero_refresh_token')).toBeNull()
     expect(cookie('omero_has_refresh')).toBeNull()
     expect(push).toHaveBeenLastCalledWith('/login')

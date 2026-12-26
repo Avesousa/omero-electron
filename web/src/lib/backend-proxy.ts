@@ -49,16 +49,19 @@ function forwardRequestHeaders(source: Headers): Headers {
 
 function forwardResponseHeaders(source: Headers): Headers {
   const headers = new Headers()
+  // `getSetCookie()` evita que varios Set-Cookie se concatenen (p. ej. `omero_refresh` con Path=/api/auth).
+  const setCookies = typeof source.getSetCookie === 'function' ? source.getSetCookie() : []
   source.forEach((value, key) => {
+    if (key.toLowerCase() === 'set-cookie') return
     if (!STRIP_FROM_RESPONSE.has(key.toLowerCase())) headers.append(key, value)
   })
+  for (const cookie of setCookies) headers.append('set-cookie', cookie)
   // `fetch` (undici) descomprime el cuerpo: si se dejara el encoding/length original el cliente
   // recibiría un payload plano marcado como gzip (o con longitud incorrecta).
   if (headers.has('content-encoding')) {
     headers.delete('content-encoding')
     headers.delete('content-length')
   }
-  // Los set-cookie múltiples se preservan porque se copian con `append` desde `forEach`.
   return headers
 }
 

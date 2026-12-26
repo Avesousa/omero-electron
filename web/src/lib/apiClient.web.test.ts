@@ -69,7 +69,7 @@ describe('apiFetch: modo web (refresh token) — 401 → renovar → reintentar 
     const r = await apiFetch('/api/products')
     expect(r).toMatchObject({ success: false, error: expect.stringMatching(/No se pudo conectar/) })
     expect(window.location.href).toBe('')
-    expect(localStorage.getItem('omero_refresh_token')).toBe('rt-1')
+    expect(document.cookie).toContain('omero_has_refresh=1')
   })
 
   it('si tras renovar sigue el 401 → expired, sin más reintentos', async () => {
