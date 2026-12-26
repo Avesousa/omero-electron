@@ -1,4 +1,5 @@
 import { API_URL } from '../config'
+import { ACCOUNT_NOTICE_MSG, isAccountNotice } from '../domain/accountNotice'
 import type { ApiEnvelope, ApiResult } from './types'
 
 export const MSG_OFFLINE = 'Sin conexión con el servidor. Probá de nuevo en unos instantes.'
@@ -12,6 +13,12 @@ export interface AuthProvider {
   token(): string | null
   renew(): Promise<boolean>
   onLost(): void
+}
+
+/** Lo llama el cliente cuando el servidor responde con un aviso de plan o de pago (ver domain/accountNotice). */
+let onAccountNotice: (() => void) | null = null
+export function setAccountNoticeHandler(fn: (() => void) | null): void {
+  onAccountNotice = fn
 }
 
 let auth: AuthProvider | null = null
@@ -71,6 +78,10 @@ export async function api<T>(path: string, opts: ApiOptions = {}, retried = fals
     env = null
   }
   if (res.ok && env && env.success !== false) return { ok: true, data: env.data as T, status: res.status }
+  if (isAccountNotice(env?.code)) {
+    onAccountNotice?.()
+    return { ok: false, status: res.status, error: ACCOUNT_NOTICE_MSG, code: env?.code }
+  }
   return {
     ok: false,
     status: res.status,

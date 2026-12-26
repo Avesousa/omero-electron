@@ -1,4 +1,4 @@
-import { ChevronRight, Globe, Instagram, MessageCircle } from 'lucide-react'
+import { ChevronRight, Instagram, LifeBuoy, MessageCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import logo from '../assets/omero-icono.png'
 import { APP_FLAVOR, APP_NAME, OMERO_LINKS } from '../config'
@@ -15,7 +15,7 @@ export function AboutOmero() {
   const links = [
     { ...OMERO_LINKS.whatsapp, icon: MessageCircle, note: 'Estamos las 24 horas' },
     { ...OMERO_LINKS.instagram, icon: Instagram, note: 'Instagram' },
-    { ...OMERO_LINKS.web, icon: Globe, note: 'Sitio web' },
+    { ...OMERO_LINKS.help, icon: LifeBuoy, note: 'Preguntas frecuentes' },
   ]
 
   return (

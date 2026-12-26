@@ -21,6 +21,7 @@ import { INITIAL_KEYPAD, keypadKey, type KeypadEffect, type KeypadState } from '
 import { unitStockProblem } from './saleLogic'
 import { useHardwareKeys } from './useHardwareKeys'
 import { useWeightEntry } from './useWeightEntry'
+import { NoProductsHint } from './NoProductsHint'
 
 const fail = (message: string) => {
   failure()
@@ -134,9 +135,11 @@ export function SaleScreen() {
     else setEditing(raw)
   }
 
+  const noProducts = useCatalog(s => s.products.length === 0 && s.loadedAt !== null && !s.refreshing)
   return (
     <div className="flex h-full flex-col bg-muted">
       <section className="min-h-0 flex-1 overflow-y-auto" aria-label="Carrito">
+        {noProducts && items.length === 0 && <NoProductsHint compact />}
         <CartList items={items} onTap={openLine} onRemove={removeLine} />
       </section>
 

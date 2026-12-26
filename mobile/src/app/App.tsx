@@ -14,11 +14,14 @@ import { startOutboxSync } from '../outbox'
 import { loadCatalogFromCache, refreshCatalog } from '../state/catalog'
 import { loadCashSession } from '../state/cashSession'
 import { bootSession, useSession } from '../state/session'
+import { setAccountNoticeHandler } from '../api/client'
+import { AccountNotice, showAccountNotice } from '../ui/AccountNotice'
 import { Toast } from '../ui/Toast'
 import { AppShell } from './AppShell'
 import { installSessionHooks } from './sessionHooks'
 
 installSessionHooks()
+setAccountNoticeHandler(showAccountNotice)
 
 export function App() {
   const status = useSession(s => s.status)
@@ -41,6 +44,7 @@ export function App() {
   return (
     <HashRouter>
       <Toast />
+      <AccountNotice />
       {status === 'signed-out' || status === 'locked' ? (
         <Routes>
           <Route path="/registro" element={<RegisterScreen />} />

@@ -12,6 +12,7 @@ import { useCheckout } from './checkout'
 import { ProductRow } from './components/ProductRow'
 import { QuantitySheet } from './components/QuantitySheet'
 import { WeightSheet } from './components/WeightSheet'
+import { NoProductsHint } from './NoProductsHint'
 import { PAGE_SIZE } from './productPages'
 import { useProductPages } from './useProductPages'
 import { useWeightEntry } from './useWeightEntry'
@@ -89,7 +90,13 @@ export function ProductsScreen() {
           ) : query ? (
             <Empty title="Sin resultados" text={`No hay productos con “${query.trim()}”.`} />
           ) : (
-            <Empty title="Todavía no hay productos" text={list.error ?? 'Tocá actualizar para traerlos del servidor.'} />
+            list.error ? (
+              <Empty title="No se pudieron traer los productos" text={list.error} />
+            ) : (
+              <div className="flex h-full items-center p-4">
+                <NoProductsHint />
+              </div>
+            )
           )
         ) : (
           <>
