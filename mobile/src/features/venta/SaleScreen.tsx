@@ -7,7 +7,7 @@ import type { CartItem } from '../../domain/types'
 import { failure, success, tap } from '../../native/haptics'
 import { useCart } from '../../state/cart'
 import { useCatalog } from '../../state/catalog'
-import { Button } from '../../ui/Button'
+import { TotalDropup } from '../../ui/TotalDropup'
 import { toast } from '../../ui/Toast'
 import { addByCode, addFreePrice, type AddUi } from './actions'
 import { scanWithCamera } from './cameraScanner'
@@ -21,6 +21,7 @@ import { INITIAL_KEYPAD, keypadKey, type KeypadEffect, type KeypadState } from '
 import { unitStockProblem } from './saleLogic'
 import { useHardwareKeys } from './useHardwareKeys'
 import { useWeightEntry } from './useWeightEntry'
+import { NoProductsHint } from './NoProductsHint'
 
 const fail = (message: string) => {
   failure()
@@ -124,6 +125,9 @@ export function SaleScreen() {
 
   useHardwareKeys({ onScan: onScanned, onKey: press }, !sheetOpen)
 
+  // Lo que se muestra abajo: las líneas por peso cuentan como un producto.
+  const units = items.reduce((n, i) => n + (i.saleUnit === 'KG' ? 1 : i.quantity), 0)
+
   const openLine = (item: CartItem) => {
     const raw = useCart.getState().items.find(i => i.id === item.id)
     if (!raw) return
@@ -131,18 +135,27 @@ export function SaleScreen() {
     else setEditing(raw)
   }
 
+  const noProducts = useCatalog(s => s.products.length === 0 && s.loadedAt !== null && !s.refreshing)
   return (
     <div className="flex h-full flex-col bg-muted">
       <section className="min-h-0 flex-1 overflow-y-auto" aria-label="Carrito">
+        {noProducts && items.length === 0 && <NoProductsHint compact />}
         <CartList items={items} onTap={openLine} onRemove={removeLine} />
       </section>
 
       <section className="space-y-2 rounded-t-3xl bg-surface p-3 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]">
         <CodeDisplay state={keypad} scanning={scanning} onScan={() => void scanCamera()} />
         <SaleKeypad onKey={press} />
-        <Button big className="w-full text-xl" disabled={!items.length} onClick={() => navigate('/cobrar')}>
-          {items.length ? `Cobrar ${formatMoney(total)}` : 'Cobrar'}
-        </Button>
+        {/* Solo el total: el detalle ya está arriba, en el carrito. */}
+        <TotalDropup
+          embedded
+          expandable={false}
+          total={formatMoney(total)}
+          count={units === 0 ? 'Sin productos' : `${units} ${units === 1 ? 'producto' : 'productos'}`}
+          cta="Cobrar"
+          ctaDisabled={!items.length}
+          onCta={() => navigate('/cobrar')}
+        />
       </section>
 
       <WeightSheet flow={weight} />

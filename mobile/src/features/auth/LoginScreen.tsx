@@ -1,16 +1,24 @@
-import { useState } from 'react'
+import { Fingerprint, ScanFace } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { login, useSession } from '../../state/session'
+import { biometricAvailable, biometricLabel, verifyBiometric, type BiometricKind } from '../../native/biometric'
+import { enterWithSavedDevice, login, useSession } from '../../state/session'
 import { Button } from '../../ui/Button'
 import { Field } from '../../ui/Field'
 import { AuthLayout } from './AuthLayout'
+import { welcomeTitle } from './welcome'
 
 export function LoginScreen() {
   const lost = useSession(s => s.lostReason)
+  const lastName = useSession(s => s.lastName)
+  // locked = la caja sigue guardada en el celular y la huella / Face ID está activada.
+  const canUseBiometric = useSession(s => s.status === 'locked')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [kind, setKind] = useState<BiometricKind>('fingerprint')
+  const asked = useRef(false)
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -21,9 +29,28 @@ export function LoginScreen() {
     if (!r.ok) setError(r.status === 401 ? 'Email o contraseña incorrectos.' : r.error)
   }
 
+  const unlock = async (deviceCredential = false) => {
+    setBusy(true)
+    setError(null)
+    const ok = await verifyBiometric(deviceCredential)
+    if (ok) await enterWithSavedDevice()
+    else setError('No se pudo verificar. Probá de nuevo o ingresá con tu contraseña.')
+    setBusy(false)
+  }
+
+  // Al abrir la app con la huella activada, se pide una vez sola; si se cancela, queda el formulario.
+  useEffect(() => {
+    if (!canUseBiometric || asked.current) return
+    asked.current = true
+    void biometricAvailable().then(r => setKind(r.kind))
+    void unlock()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canUseBiometric])
+
+  const BioIcon = kind === 'face' ? ScanFace : Fingerprint
   return (
     <AuthLayout
-      title="Omero Caja"
+      title={welcomeTitle(lastName)}
       subtitle="Ingresá con la cuenta de tu negocio."
       footer={
         <>
@@ -49,6 +76,21 @@ export function LoginScreen() {
           {busy ? 'Ingresando…' : 'Ingresar'}
         </Button>
       </form>
+      {canUseBiometric && (
+        <>
+          <div className="my-4 flex items-center gap-3 text-xs text-ink-4" aria-hidden>
+            <span className="h-px flex-1 bg-line" />o<span className="h-px flex-1 bg-line" />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Button big variant="secondary" disabled={busy} onClick={() => void unlock()} className="flex items-center justify-center gap-2">
+              <BioIcon size={22} className="text-brand" /> Entrar con {biometricLabel(kind)}
+            </Button>
+            <Button variant="ghost" disabled={busy} onClick={() => void unlock(true)}>
+              Usar el bloqueo del celular
+            </Button>
+          </div>
+        </>
+      )}
     </AuthLayout>
   )
 }

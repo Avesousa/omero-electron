@@ -42,15 +42,16 @@ export type WeightEntryResult =
   | { kind: 'no-stock'; available: number }
   | { kind: 'ok'; unit: QuantityUnit; quantity: number }
 
-const GRAMS_KEY = 'pos_weight_grams'
+// Clave nueva: así todas las cajas empiezan en gramos, y después se recuerda la última elección.
+const GRAMS_KEY = 'pos_weight_grams_v2'
 const tabKey = (code: string) => `pos_mixed_tab_${code}`
 
-/** Última unidad usada en esta caja (kg/g) y, por producto mixto, la última pestaña. Primera vez: kg y pestaña Kg. */
+/** Última unidad usada en esta caja (g/kg) y, por producto mixto, la última pestaña. Primera vez: gramos y pestaña de peso. */
 export function loadWeightPrefs(product: Product): WeightPrefs {
-  let gramsMode = false
+  let gramsMode = true
   let tab: QuantityUnit = 'KG'
   try {
-    gramsMode = localStorage.getItem(GRAMS_KEY) === '1'
+    gramsMode = localStorage.getItem(GRAMS_KEY) !== '0'
     if (isMixedProduct(product) && localStorage.getItem(tabKey(product.code)) === 'UNIT') tab = 'UNIT'
   } catch {
     /* sin localStorage: valores por defecto */

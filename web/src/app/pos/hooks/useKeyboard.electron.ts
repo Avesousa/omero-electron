@@ -35,7 +35,9 @@ export const useKeyboard = (onKeyPress: (key: string) => void) => {
         // Some external numpads send ShiftLeft/ShiftRight or NumLock for their Esc key
         'ShiftLeft': 'Escape', 'ShiftRight': 'Escape',
         'NumLock': 'Escape',
-        'Tab': 'Tab'
+        'Tab': 'Tab',
+        // I = Iniciar caja (control de caja)
+        'KeyI': 'i'
       }
 
       const mappedKey = keyMap[e.code] || e.key

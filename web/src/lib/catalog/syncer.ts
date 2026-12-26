@@ -6,6 +6,7 @@ import { applyCatalogPayload, etagKeyOf, parseStockDelta, storedValidatorOf } fr
 import { getCatalogStore } from './store-registry'
 import { tokenExpiry } from './tenant'
 import { SCALE_CONFIG_KEYS } from '../scale'
+import { CASH_CONFIG_KEYS } from '../cash/config'
 import { endedCodeOf, reportEndedResponse } from '../device/session-ended'
 import type { CatalogRoute, CatalogStore } from './types'
 
@@ -269,8 +270,11 @@ export class CatalogSyncer {
       // un 403 de permiso NO es "no autorizado" (no se olvida el token); un 404 (backend viejo) tampoco es un fallo.
       { path: '/api/customers?onlyActive=true', route: { kind: 'customers' }, optional: true, permissioned: true },
       { path: '/api/customers/fields', route: { kind: 'customerFields' }, optional: true, permissioned: true },
+      // Apartados de caja (sugeridos del cierre sin conexión). Mismo criterio: 403 de permiso o 404 no son un fallo.
+      { path: '/api/cash-set-aside-rules', route: { kind: 'cashRules' }, optional: true, permissioned: true },
       // Balanza: sin estas claves el POS no sabría interpretar una etiqueta estando sin conexión.
-      ...SCALE_CONFIG_KEYS.map(key => ({
+      // Caja: sin las `cash_*` no sabría sin conexión si trabaja por cajas ni cómo cerrarlas.
+      ...[...SCALE_CONFIG_KEYS, ...CASH_CONFIG_KEYS].map(key => ({
         path: `/api/business/config/${key}`,
         route: { kind: 'setting', key } as CatalogRoute,
         optional: true,

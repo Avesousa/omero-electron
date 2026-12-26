@@ -3,6 +3,7 @@ import { Delete } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { getMoneyLocale } from '../../domain/money'
 import { tap } from '../../native/haptics'
+import { useTyping } from '../../ui/useTyping'
 
 /** Separador decimal de la región del negocio («,» en Argentina). */
 function decimalSeparator(): string {
@@ -42,6 +43,8 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'Backspace'
 
 /** Teclado numérico propio (no abre el del sistema). Las teclas son las de `typeCashAmount`. */
 export function Keypad({ onKey, disabled }: { onKey: (key: string) => void; disabled?: boolean }) {
+  // Mientras se escribe con el teclado del celular (ej. una descripción) este se esconde para dejar lugar.
+  if (useTyping()) return null
   return (
     <div className="grid grid-cols-3 gap-2" role="group" aria-label="Teclado numérico">
       {KEYS.map(k => (

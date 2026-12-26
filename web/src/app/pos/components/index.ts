@@ -18,6 +18,10 @@ export { ClientsCreditModal } from './modals/ClientsCreditModal'
 export { CustomerPicker } from './modals/CustomerPicker'
 export { CustomerList } from './modals/CustomerList'
 export { MpTransactionsModal } from './modals/MpTransactionsModal'
+export { OpenCashModal } from './cash/OpenCashModal'
+export { CashStatusBadge } from './cash/CashStatusBadge'
+export { CashSummaryModal } from './cash/CashSummaryModal'
+export { CashClosingWizard } from './cash/CashClosingWizard'
 
 // Keyboard components
 export { KeyboardGuide } from './keyboard/KeyboardGuide'

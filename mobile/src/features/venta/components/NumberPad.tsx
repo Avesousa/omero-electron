@@ -1,9 +1,11 @@
 import { Delete } from 'lucide-react'
 import { PadKey } from './PadKey'
+import { useTyping } from '../../../ui/useTyping'
 
 /** Teclado numérico de las hojas (cantidad, peso, importe). `extra` es la tecla de abajo a la izquierda. */
 export function NumberPad({ onKey, extra = '00' }: { onKey(key: string): void; extra?: '.' | '00' | null }) {
   const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
+  if (useTyping()) return null
   return (
     <div className="grid grid-cols-3 gap-2">
       {digits.map(d => (

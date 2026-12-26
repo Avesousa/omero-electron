@@ -2,6 +2,7 @@ import { proxyToBackend } from './backend-proxy'
 import { proxyWithCatalog } from './catalog/catalog-proxy'
 import { getRuntime } from './runtime'
 import { handleOutboxRequest, matchOutboxRoute } from './outbox/outbox-proxy'
+import { handleCashRequest, matchCashRoute } from './outbox/cash-proxy'
 import { endedResponse, reportEndedResponse } from './device/session-ended'
 import { getDeviceState } from './device/device-state'
 import { tenantFromAuthHeader } from './catalog/tenant'
@@ -15,7 +16,8 @@ import { handleEntitlementRequest, isEntitlementRoute } from './entitlement/enti
  *   desktop → `POST /api/auth/login` registra la caja (`session-proxy`); lecturas de catálogo con SQLite (`catalog-proxy`);
  *             `GET /api/billing/entitlement` con caché persistente (`entitlement-proxy`);
  *             `POST /api/sales` y `POST /api/expenses` al outbox
- *             SQLite (`outbox-proxy`, se suben en segundo plano); el resto, proxy directo
+ *             SQLite (`outbox-proxy`, se suben en segundo plano); la caja (`/api/cash-sessions*`) también va al outbox y
+ *             su estado actual se resuelve sin conexión (`cash-proxy`); el resto, proxy directo
  *
  * Punto de extensión: cualquier nueva ruta con comportamiento offline se agrega acá, sin tocar el route handler ni
  * el proxy. Si el outbox no está disponible la request sigue por el camino anterior (degradación sin error).
@@ -48,7 +50,7 @@ async function dispatch(request: Request): Promise<Response> {
   }
   if (runtime !== 'desktop') return proxyToBackend(request)
 
-  const pathname = new URL(request.url).pathname
+  const { pathname, search } = new URL(request.url)
   if (isLoginRoute(request.method, pathname)) return handleLogin(request) // registra la caja (sesión larga)
 
   const ended = endedByDevice(request)
@@ -57,6 +59,12 @@ async function dispatch(request: Request): Promise<Response> {
   validateDeviceOnRequest(request) // validación pasiva de la sesión de la caja (como mucho 1 vez cada 24 h; no frena la request)
 
   if (isEntitlementRoute(request.method, pathname)) return handleEntitlementRequest(request) // suscripción, con caché offline
+
+  const cashRoute = matchCashRoute(request.method, pathname, search)
+  if (cashRoute) {
+    const handled = await handleCashRequest(request, cashRoute)
+    if (handled) return handled
+  }
 
   const outboxType = matchOutboxRoute(request.method, pathname)
   if (outboxType) {

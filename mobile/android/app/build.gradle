@@ -17,6 +17,10 @@ def hasReleaseSigning = keystorePath && System.getenv('OMERO_KEYSTORE_PASSWORD')
 
 android {
     namespace = "ar.omero.caja"
+    // AGP 9 trae apagados los resValue: cada versión (beta / produccion) pone su nombre con resValue.
+    buildFeatures {
+        resValues = true
+    }
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "ar.omero.caja"
@@ -39,6 +43,23 @@ android {
                 keyAlias System.getenv('OMERO_KEY_ALIAS') ?: keystoreProps.getProperty('keyAlias', 'omero-caja')
                 keyPassword System.getenv('OMERO_KEY_PASSWORD') ?: System.getenv('OMERO_KEYSTORE_PASSWORD')
             }
+        }
+    }
+    // Dos apps que pueden convivir en el mismo celular: "Omero Caja Beta" (backend de develop) y "Omero Caja"
+    // (producción, la de las tiendas). El servidor de cada una sale de mobile/.env.beta y mobile/.env.produccion.
+    flavorDimensions "ambiente"
+    productFlavors {
+        beta {
+            dimension "ambiente"
+            applicationIdSuffix ".beta"
+            versionNameSuffix "-beta"
+            resValue "string", "app_name", "Omero Caja Beta"
+            resValue "string", "title_activity_main", "Omero Caja Beta"
+        }
+        produccion {
+            dimension "ambiente"
+            resValue "string", "app_name", "Omero Caja"
+            resValue "string", "title_activity_main", "Omero Caja"
         }
     }
     buildTypes {

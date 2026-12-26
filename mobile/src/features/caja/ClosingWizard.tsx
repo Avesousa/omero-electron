@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { ArrowLeft, X } from 'lucide-react'
+import { ArrowLeft, Plus, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { parseCashAmount, typeCashAmount } from '../../domain/cash/cashAmount'
 import {
@@ -17,10 +17,19 @@ import { newClientId } from '../../outbox'
 import { confirmClosing, loadCashCatalog, loadClosingDraft, saveClosingDraft, type ConfirmedClosing } from '../../state/cashSession'
 import { Button } from '../../ui/Button'
 import { Field } from '../../ui/Field'
+import { toast } from '../../ui/Toast'
+import { SuccessCheck } from '../../ui/SuccessCheck'
+import { TotalDropup } from '../../ui/TotalDropup'
+import { Sheet } from '../venta/components/Sheet'
+import { SWIPE_IGNORE_SELECTOR, swipeDirection } from '../../ui/swipe'
+import { tap } from '../../native/haptics'
 import { AmountDisplay, Card, Keypad, Notice, Row } from './parts'
 import { useCashSummary } from './useCashSummary'
 
 const newId = () => newClientId().toLowerCase()
+
+/** Pasos que tienen su barra de total abajo (en vez del botón Siguiente común). */
+const hasDropup = (step: WizardState['step'] | undefined) => step === 'expenses' || step === 'purchases' || step === 'withdrawals'
 
 interface Props {
   session: CashSession
@@ -67,6 +76,28 @@ export function ClosingWizard({ session, config, onExit, onDone }: Props) {
     const t = setTimeout(() => void saveClosingDraft(session.id, draftFromState(state, rows)), 300)
     return () => clearTimeout(t)
   }, [state, rows, session.id, result])
+
+  // Deslizar a la izquierda = Siguiente, a la derecha = Atrás. En la confirmación no: cerrar la caja es con el botón.
+  const touch = useRef<{ x: number; y: number; t: number } | null>(null)
+  const onTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0]
+    const ignored = (e.target as Element).closest?.(SWIPE_IGNORE_SELECTOR)
+    touch.current = e.touches.length === 1 && t && !ignored ? { x: t.clientX, y: t.clientY, t: Date.now() } : null
+  }
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const start = touch.current
+    touch.current = null
+    const t = e.changedTouches[0]
+    if (!start || !t || !state || submitting) return
+    const dir = swipeDirection(t.clientX - start.x, t.clientY - start.y, Date.now() - start.t)
+    if (dir === 'right') {
+      tap()
+      onBack()
+    } else if (dir === 'left' && state.step !== 'confirm' && state.step !== 'difference') {
+      tap()
+      onNext()
+    }
+  }
 
   const scroller = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -134,29 +165,41 @@ export function ClosingWizard({ session, config, onExit, onDone }: Props) {
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-canvas" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
-      <header className="flex shrink-0 items-center gap-2 border-b border-line bg-surface px-2 py-2">
-        <button type="button" aria-label="Atrás" onClick={onBack} disabled={submitting} className="p-2 text-ink-2 active:text-ink">
-          <ArrowLeft size={24} />
-        </button>
-        <div className="min-w-0 flex-1">
-          <div className="truncate font-bold">{state ? STEP_TITLES[state.step] : 'Cierre de caja'}</div>
-          <div className="truncate text-xs text-ink-3">Cierre de {cashSessionLabel(session)}</div>
+      <header className="shrink-0 border-b border-line bg-surface">
+        <div className="flex items-center gap-2 px-2 pt-2">
+          <button type="button" aria-label="Atrás" onClick={onBack} disabled={submitting} className="p-2 text-ink-2 active:text-ink">
+            <ArrowLeft size={24} />
+          </button>
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-bold">{state ? STEP_TITLES[state.step] : 'Cierre de caja'}</div>
+            <div className="truncate text-xs text-ink-3">Cierre de {cashSessionLabel(session)}</div>
+          </div>
+          <button type="button" aria-label="Salir del cierre" onClick={onExit} disabled={submitting} className="p-2 text-ink-2 active:text-ink">
+            <X size={24} />
+          </button>
         </div>
-        <button type="button" aria-label="Salir del cierre" onClick={onExit} disabled={submitting} className="p-2 text-ink-2 active:text-ink">
-          <X size={24} />
-        </button>
+        <div className="px-4 pt-2 pb-3">
+          <div className="mb-1.5 text-right text-xs font-medium text-ink-3">
+            Paso {stepIndex + 1} de {WIZARD_STEPS.length}
+          </div>
+          <ol className="flex gap-1.5" aria-label="Pasos del cierre">
+            {WIZARD_STEPS.map((step, i) => (
+              <li
+                key={step}
+                aria-current={i === stepIndex ? 'step' : undefined}
+                className={clsx('h-1.5 flex-1 rounded-full', i < stepIndex ? 'bg-brand' : i === stepIndex ? 'bg-brand/60' : 'bg-muted-strong')}
+              />
+            ))}
+          </ol>
+        </div>
       </header>
-      <ol className="flex shrink-0 gap-1 bg-surface px-4 pb-2" aria-label="Pasos del cierre">
-        {WIZARD_STEPS.map((step, i) => (
-          <li
-            key={step}
-            aria-current={i === stepIndex ? 'step' : undefined}
-            className={clsx('h-1.5 flex-1 rounded-full', i < stepIndex ? 'bg-brand' : i === stepIndex ? 'bg-brand/60' : 'bg-muted-strong')}
-          />
-        ))}
-      </ol>
 
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto p-4">
+      <div
+        ref={scroller}
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+        className={clsx('min-h-0 flex-1 overflow-y-auto p-4', hasDropup(state?.step) && 'pb-40')}
+      >
         {!state || !preview ? (
           <p className="py-10 text-center text-ink-3">Cargando…</p>
         ) : (
@@ -181,7 +224,7 @@ export function ClosingWizard({ session, config, onExit, onDone }: Props) {
         )}
       </div>
 
-      {state && preview && state.step !== 'expenses' && state.step !== 'purchases' && (
+      {state && preview && !hasDropup(state.step) && (
         <footer className="safe-bottom shrink-0 border-t border-line bg-surface p-3">
           <Button big className="w-full" variant={state.step === 'difference' ? 'danger' : 'primary'} disabled={submitting} onClick={() => onNext()}>
             {submitting ? 'Confirmando…' : last ? 'Confirmar cierre' : 'Siguiente'}
@@ -316,9 +359,7 @@ function StepBody(p: StepProps) {
 function LinesStep(p: StepProps & { list: 'expenses' | 'purchases'; concealed: boolean }) {
   const { state, list } = p
   const isExpense = list === 'expenses'
-  const [amount, setAmount] = useState('')
-  const [description, setDescription] = useState('')
-  const [method, setMethod] = useState(0)
+  const [adding, setAdding] = useState(false)
   const lines = state[list]
   const recorded = p.concealed
     ? []
@@ -326,79 +367,140 @@ function LinesStep(p: StepProps & { list: 'expenses' | 'purchases'; concealed: b
       ? (p.summary?.expenses.items ?? []).map(e => ({ key: e.id, description: e.description, amount: e.amount }))
       : (p.summary?.purchases ?? []).map(x => ({ key: x.movementId, description: x.description, amount: x.amount }))
   const methodName = (id: string | null) => (id === null ? 'Efectivo' : p.methods.find(m => m.id === id)?.name ?? 'Otro medio')
-  const entry = { list, amount, description, paymentMethodId: isExpense ? p.methods[method]?.id ?? null : null }
-
-  const add = () => {
-    const t = addLine(state, list, entry, newId)
-    p.apply(t)
-    if (!t.error) {
-      setAmount('')
-      setDescription('')
-    }
-  }
+  const noun = isExpense ? 'gasto' : 'compra'
+  const count = lines.length === 0 ? `Sin ${noun}s cargad${isExpense ? 'o' : 'a'}s` : `${lines.length} ${noun}${lines.length === 1 ? '' : 's'} cargad${isExpense ? 'o' : 'a'}${lines.length === 1 ? '' : 's'}`
 
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-sm text-ink-3">
-        {isExpense
-          ? 'Gastos que pagás ahora con plata de la caja (o con otro medio). Si no hay, seguí.'
-          : 'Compras que pagás ahora con plata de la caja. Si no hay, seguí.'}
-      </p>
-      {p.concealed ? (
-        <Notice>Cierre a ciegas: lo ya registrado durante la caja se muestra después de contar. No se vuelve a cargar acá.</Notice>
-      ) : recorded.length > 0 && (
-        <Card title={`${isExpense ? 'Gastos' : 'Compras'} ya registrados (no se vuelven a cargar)`}>
-          {recorded.map(r => <Row key={r.key} label={r.description} value={formatMoney(r.amount)} tone="muted" />)}
-        </Card>
-      )}
-      {lines.length > 0 && (
-        <Card title={`Cargados al cierre · ${formatMoney(sumLines(lines))}`}>
-          <ul>
-            {lines.map((l: WizardLine) => (
-              <li key={l.id} className="flex items-center gap-2">
-                <div className="min-w-0 flex-1">
-                  <Row label={isExpense ? `${l.description} · ${methodName(l.paymentMethodId)}` : l.description} value={formatMoney(l.amount)} />
-                </div>
-                <button
-                  type="button"
-                  aria-label={`Quitar ${l.description}`}
-                  className="p-2 text-ink-4 active:text-danger"
-                  onClick={() => p.setState(removeLine(state, list, l.id))}
-                >
-                  <X size={20} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-      <AmountDisplay label={isExpense ? 'Nuevo gasto' : 'Nueva compra'} input={amount} />
-      {isExpense && p.methods.length > 1 && (
-        <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Pagado con">
-          {p.methods.map((m, i) => (
-            <button
-              key={m.id ?? 'cash'}
-              type="button"
-              aria-pressed={i === method}
-              onClick={() => setMethod(i)}
-              className={clsx(
-                'min-h-11 rounded-full px-4 text-sm font-semibold ring-1',
-                i === method ? 'bg-brand text-white ring-brand' : 'bg-surface text-ink ring-line',
-              )}
-            >
-              {m.name}
-            </button>
-          ))}
-        </div>
-      )}
-      <Field label="Descripción (opcional)" value={description} maxLength={255} onChange={e => setDescription(e.target.value)} />
-      {p.error && <Notice tone="error">{p.error}</Notice>}
-      <Keypad onKey={k => setAmount(v => typeCashAmount(v, k))} />
-      <div className="safe-bottom grid grid-cols-2 gap-2">
-        <Button big variant="secondary" onClick={add} disabled={!amount}>Agregar</Button>
-        <Button big onClick={() => p.onNext(entry)}>Siguiente</Button>
+    <>
+      <div className="flex flex-col gap-4 pb-4">
+        <SoFar state={state} methods={p.methods} upTo={list} />
+        <p className="text-sm text-ink-3">
+          {isExpense
+            ? 'Gastos que pagás ahora con plata de la caja (o con otro medio). Si no hay, seguí.'
+            : 'Compras que pagás ahora con plata de la caja. Si no hay, seguí.'}
+        </p>
+        {p.concealed ? (
+          <Notice>Cierre a ciegas: lo ya registrado durante la caja se muestra después de contar. No se vuelve a cargar acá.</Notice>
+        ) : recorded.length > 0 && (
+          <Card title={`${isExpense ? 'Gastos' : 'Compras'} ya registrados (no se vuelven a cargar)`}>
+            {recorded.map(r => <Row key={r.key} label={r.description} value={formatMoney(r.amount)} tone="muted" />)}
+          </Card>
+        )}
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          className="flex min-h-28 flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-line bg-surface text-brand transition active:scale-[0.98] active:bg-muted"
+        >
+          <span className="flex size-12 items-center justify-center rounded-full bg-brand text-white">
+            <Plus size={28} strokeWidth={2.5} />
+          </span>
+          <span className="font-semibold">Agregar {noun}</span>
+        </button>
+        {p.error && <Notice tone="error">{p.error}</Notice>}
       </div>
-    </div>
+
+      {adding && (
+        <AddLineSheet
+          list={list}
+          methods={p.methods}
+          onClose={() => setAdding(false)}
+          onAdd={entry => {
+            const t = addLine(state, list, entry, newId)
+            if (t.error) return t.error
+            p.setState(t.state)
+            setAdding(false)
+            toast(`Agregaste ${isExpense ? 'un gasto' : 'una compra'} de ${formatMoney(parseCashAmount(entry.amount) ?? 0)}`, 'success')
+            return null
+          }}
+        />
+      )}
+
+      <div className="fixed inset-x-0 bottom-0 z-30">
+        <TotalDropup
+          total={formatMoney(sumLines(lines))}
+          count={count}
+          title={isExpense ? 'Gastos al cierre' : 'Compras al cierre'}
+          cta="Siguiente"
+          onCta={() => p.onNext()}
+          empty={<p className="px-4 py-8 text-center text-ink-3">Todavía no cargaste {isExpense ? 'gastos' : 'compras'}.</p>}
+        >
+          {lines.length > 0 && (
+            <ul className="divide-y divide-line-soft">
+              {lines.map((l: WizardLine) => (
+                <li key={l.id} className="flex items-center gap-3 px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold">{l.description || (isExpense ? 'Gasto' : 'Compra')}</p>
+                    {isExpense && <p className="text-sm text-ink-3">{methodName(l.paymentMethodId)}</p>}
+                  </div>
+                  <span className="text-lg font-bold tabular-nums">{formatMoney(l.amount)}</span>
+                  <button
+                    type="button"
+                    aria-label={`Quitar ${l.description || noun}`}
+                    className="-mr-2 p-2 text-ink-4 active:text-danger"
+                    onClick={() => p.setState(removeLine(state, list, l.id))}
+                  >
+                    <X size={20} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </TotalDropup>
+      </div>
+    </>
+  )
+}
+
+/** Ventana para cargar un gasto o una compra: importe con el teclado propio, medio de pago y descripción. */
+function AddLineSheet({ list, methods, onClose, onAdd }: {
+  list: 'expenses' | 'purchases'
+  methods: ExpenseMethod[]
+  onClose(): void
+  /** Devuelve el error si no se pudo agregar. */
+  onAdd(entry: { amount: string; description: string; paymentMethodId: string | null }): string | null
+}) {
+  const isExpense = list === 'expenses'
+  const [amount, setAmount] = useState('')
+  const [description, setDescription] = useState('')
+  const [method, setMethod] = useState(0)
+  const [error, setError] = useState<string | null>(null)
+  const add = () => {
+    const e = onAdd({ amount, description, paymentMethodId: isExpense ? methods[method]?.id ?? null : null })
+    if (e) {
+      setError(e)
+      failure()
+    }
+  }
+  return (
+    <Sheet title={isExpense ? 'Nuevo gasto' : 'Nueva compra'} onClose={onClose}>
+      <div className="flex flex-col gap-3">
+        <AmountDisplay label="Importe" input={amount} />
+        {isExpense && methods.length > 1 && (
+          <div className="no-scrollbar -mx-4 flex snap-x gap-2 overflow-x-auto px-4 py-1" role="group" aria-label="Pagado con">
+            {methods.map((m, i) => (
+              <button
+                key={m.id ?? 'cash'}
+                type="button"
+                aria-pressed={i === method}
+                onClick={() => setMethod(i)}
+                className={clsx(
+                  'min-h-11 shrink-0 snap-start rounded-full px-4 text-sm font-semibold whitespace-nowrap ring-1',
+                  i === method ? 'bg-brand text-white ring-brand' : 'bg-surface text-ink ring-line',
+                )}
+              >
+                {m.name}
+              </button>
+            ))}
+          </div>
+        )}
+        <Field label="Descripción (opcional)" value={description} maxLength={255} enterKeyHint="done" onChange={e => setDescription(e.target.value)} onKeyDown={e => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()} />
+        {error && <Notice tone="error">{error}</Notice>}
+        <Keypad onKey={k => setAmount(v => typeCashAmount(v, k))} />
+        <Button big className="w-full" onClick={add} disabled={!amount}>
+          Agregar
+        </Button>
+      </div>
+    </Sheet>
   )
 }
 
@@ -436,7 +538,6 @@ function WithdrawalsStep(p: StepProps & { concealed: boolean; remaining: number 
           )
         })}
       </ul>
-      <Row strong label="Restante" value={signedMoney(p.remaining)} tone={p.remaining < 0 ? 'danger' : undefined} />
       {p.error && <Notice tone="error">{p.error}</Notice>}
       {row.suggested !== null && row.suggested > 0 && !p.concealed && (
         <Button variant="secondary" onClick={() => p.setState(setWithdrawal(state, row, String(row.suggested), newId))}>
@@ -444,8 +545,72 @@ function WithdrawalsStep(p: StepProps & { concealed: boolean; remaining: number 
         </Button>
       )}
       <Keypad onKey={k => p.setState(setWithdrawal(state, row, typeCashAmount(input, k), newId))} />
+
+      <div className="fixed inset-x-0 bottom-0 z-30">
+        <TotalDropup
+          total={signedMoney(p.remaining)}
+          totalTone={p.remaining < 0 ? 'danger' : undefined}
+          count="Restante para la próxima caja"
+          title="Resumen del cierre"
+          cta="Siguiente"
+          onCta={() => p.onNext()}
+        >
+          <div className="px-4 py-3">
+            <ClosingSummary state={state} preview={p.preview} methods={p.methods} remaining={p.remaining} />
+          </div>
+        </TotalDropup>
+      </div>
     </div>
   )
+}
+
+/** Lo cargado en los pasos anteriores, chico y arriba, para no perder de vista de dónde se viene. */
+function SoFar({ state, methods, upTo }: { state: WizardState; methods: ExpenseMethod[]; upTo: 'expenses' | 'purchases' }) {
+  const counted = parseCashAmount(state.counted) ?? 0
+  const methodName = (id: string | null) => (id === null ? 'Efectivo' : methods.find(m => m.id === id)?.name ?? 'Otro medio')
+  return (
+    <div className="rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+      <Row label="Efectivo contado" value={formatMoney(counted)} />
+      {upTo === 'purchases' && (
+        <div className="mt-2 border-t border-line-soft pt-2">
+          <Row label={linesLabel(state.expenses.length, 'gasto')} value={formatMoney(sumLines(state.expenses))} />
+          {state.expenses.length > 0 && (
+            <ul className="mt-1 space-y-0.5">
+              {state.expenses.map(l => (
+                <li key={l.id} className="flex justify-between gap-3 text-sm text-ink-3">
+                  <span className="truncate">
+                    {l.description || 'Gasto'} · {methodName(l.paymentMethodId)}
+                  </span>
+                  <span className="tabular-nums">{formatMoney(l.amount)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Detalle de la barra de retiros: de dónde sale el restante. */
+function ClosingSummary({ state, preview, remaining }: { state: WizardState; preview: Preview; methods: ExpenseMethod[]; remaining: number }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <Row label="Efectivo contado" value={formatMoney(preview.countedCash)} />
+      <Row label={`${linesLabel(state.expenses.length, 'gasto')} (en efectivo)`} value={`−${formatMoney(preview.closingExpensesCash)}`} />
+      <Row label={linesLabel(state.purchases.length, 'compra')} value={`−${formatMoney(preview.closingPurchasesCash)}`} />
+      <Row label="Retiros" value={`−${formatMoney(preview.withdrawalsTotal)}`} />
+      <div className="mt-1 border-t border-line-soft pt-2">
+        <Row strong label="Restante" value={signedMoney(remaining)} tone={remaining < 0 ? 'danger' : undefined} />
+      </div>
+    </div>
+  )
+}
+
+const linesLabel = (n: number, noun: 'gasto' | 'compra') => {
+  const female = noun === 'compra'
+  if (n === 0) return `Sin ${noun}s`
+  return `${n} ${noun}${n === 1 ? '' : 's'} cargad${female ? 'a' : 'o'}${n === 1 ? '' : 's'}`
 }
 
 function Done({ result, onDone }: { result: { confirmed: ConfirmedClosing; expected: number | null; difference: number }; onDone: () => void }) {
@@ -454,9 +619,13 @@ function Done({ result, onDone }: { result: { confirmed: ConfirmedClosing; expec
   const difference = closing ? closing.difference : result.expected === null ? null : result.difference
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-canvas p-4" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 1rem)' }}>
-      <div className="flex flex-1 flex-col justify-center gap-4 text-center">
-        <div className="text-3xl font-extrabold text-brand">Caja cerrada</div>
-        <Card>
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 overflow-y-auto text-center">
+        <SuccessCheck className="size-28 shrink-0" />
+        <div className="anim-fade-up">
+          <div className="text-3xl font-extrabold">¡Caja cerrada!</div>
+          <p className="mt-1 text-ink-2">{confirmed.queued ? 'El cierre quedó guardado en este celular.' : 'El cierre de caja quedó confirmado.'}</p>
+        </div>
+        <Card className="anim-fade-up w-full text-left">
           <Row strong label="Restante (fondo de la próxima caja)" value={signedMoney(confirmed.remaining)} />
           {closing?.countedCash !== undefined && closing?.countedCash !== null && <Row label="Efectivo contado" value={formatMoney(closing.countedCash)} />}
           {closing?.expectedCash !== undefined && closing?.expectedCash !== null && <Row label="Efectivo esperado" value={formatMoney(closing.expectedCash)} />}

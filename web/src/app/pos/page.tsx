@@ -19,6 +19,10 @@ import {
   FreePriceModal,
   WeightEntryModal,
   ClientsCreditModal,
+  OpenCashModal,
+  CashStatusBadge,
+  CashSummaryModal,
+  CashClosingWizard,
   Notification,
   KeyboardGuide
 } from './components'
@@ -46,10 +50,11 @@ import {
   loadWeightPrefs, openWeightEntry, resolveWeightEntry, saveWeightPrefs, weightEntryKey,
   type WeightEntryState,
 } from './lib/weightEntry'
-import { useCustomers, useCustomerPicker, useCreditCollection } from './hooks'
+import { useCustomers, useCustomerPicker, useCreditCollection, useCashConfig, useCashSession, useCashPanel, useClosingWizard } from './hooks'
+import { ALREADY_OPEN_MESSAGE, NO_OPEN_PERMISSION_MESSAGE } from './hooks/useCashSession'
+import { parseCashAmount, typeCashAmount } from './lib/cashAmount'
 import { hasFallbackMethod, round2, splitPaymentsForCollection, toCollectPayments, toCreditCartItems, withDebt } from './utils/credit'
 import type { Customer } from '@/shared/types/credit'
-import { collectCredit } from '@/lib/customersApi'
 import { checkoutMethods } from '@/shared/constants/paymentMethods'
 import { useProducts, useSales, useOfflineQueue, useConnectionStatus, useOutboxStatus, useBusinessFlag, useScaleConfig, useUpdateAvailable } from './hooks'
 import { ConnectionStatus } from './components/ConnectionStatus'
@@ -90,6 +95,8 @@ export default function POSPage() {
   const [showOutboxList, setShowOutboxList] = useState(false)
   const mpListRef = useRef<HTMLDivElement>(null)
   const [showFreePrice, setShowFreePrice] = useState(false)
+  // «Iniciar caja» (tecla I): monto que está escribiendo el cajero
+  const [openCash, setOpenCash] = useState({ isOpen: false, input: '' })
   // «Clientes con crédito» (tecla C) y alta rápida de cliente en el cobro a crédito
   const [clientsModal, setClientsModal] = useState({ isOpen: false, selecting: false })
   const [quickBusy, setQuickBusy] = useState(false)
@@ -140,9 +147,6 @@ export default function POSPage() {
   const debtors = useMemo(() => withDebt(customers), [customers])
   const clientsPicker = useCustomerPicker(debtors)
   const paymentPicker = useCustomerPicker(customers)
-  const { collection: creditCollection, loading: creditLoading, load: loadCreditCollection, clear: clearCreditCollection, getClientId } = useCreditCollection()
-  const creditLines = useMemo(() => toCreditCartItems(creditCollection?.lines ?? []), [creditCollection])
-  const creditDebt = creditCollection?.debt ?? 0
   // El crédito solo se ofrece con permiso y si hay una venta nueva que fiar (no se fía una cobranza).
   const visiblePaymentMethods = useMemo(
     () => checkoutMethods(paymentMethods, { canCredit, hasSale: paymentState.saleTotal > 0 }),
@@ -178,7 +182,22 @@ export default function POSPage() {
   // Región del negocio (zona horaria de la configuración): define cómo se ven los importes ($ 1.234,50).
   useTenantTimeZone()
   useMoneyLocale()
-  const { createSale, isProcessing } = useSales()
+  // Control de caja (config del negocio): apagado, el POS funciona como siempre.
+  const { config: cashConfig, reload: reloadCashConfig } = useCashConfig({ refreshKey: connection.online })
+  const cash = useCashSession({
+    enabled: cashConfig.enabled,
+    showNotification,
+    // Al volver la conexión o terminar de subir la cola cambia lo que se sabe de la caja
+    refreshKey: `${connection.online}:${outbox.counts.pending === 0}`,
+    onControlDisabled: reloadCashConfig,
+  })
+  // Asistente de cierre y resumen de la caja (TAB con el control activo)
+  const closingWizard = useClosingWizard({ cash, config: cashConfig, methods: paymentMethods, showNotification })
+  const cashPanel = useCashPanel({ cash, showNotification, openClosing: closingWizard.open })
+  const { collection: creditCollection, loading: creditLoading, load: loadCreditCollection, clear: clearCreditCollection, submit: submitCreditCollection } = useCreditCollection(cash.link)
+  const creditLines = useMemo(() => toCreditCartItems(creditCollection?.lines ?? []), [creditCollection])
+  const creditDebt = creditCollection?.debt ?? 0
+  const { createSale, isProcessing } = useSales(cash.link)
   // Suscripción del negocio: sin acceso (o 403 SUBSCRIPTION_INACTIVE) el POS se bloquea, sin tocar sesión ni caja.
   const { logout } = useAuth()
   const subscription = useEntitlement({ authenticated: true })
@@ -188,7 +207,7 @@ export default function POSPage() {
     closeExpenseModal,
     updateAmount,
     createExpense
-  } = useExpenses(showNotification)
+  } = useExpenses(showNotification, cash.link)
 
   /** Stock de un producto que todavía no está en el carrito, en su unidad base (kg si lleva peso). */
   const availableStock = (product: Product, exceptLineId?: string) =>
@@ -206,6 +225,7 @@ export default function POSPage() {
    * (o las unidades); sin eso no hay línea.
    */
   const addProductToCart = (product: Product) => {
+    cash.ensureOpen() // sin caja abierta se inicia sola, sin frenar la venta
     if (needsWeightEntry(product)) {
       setWeightEntry(openWeightEntry(product, loadWeightPrefs(product)))
       return
@@ -219,7 +239,10 @@ export default function POSPage() {
     const scan = resolveScaleScan(code, scaleConfig, findProductByScalePlu, cart)
     if (scan.kind === 'not-scale') return false
     if (scan.kind === 'error') showNotification(scan.message, 'error')
-    else addWeightToCart(scan.product, scan.weightKg, scan.labelTotal)
+    else {
+      cash.ensureOpen()
+      addWeightToCart(scan.product, scan.weightKg, scan.labelTotal)
+    }
     return true
   }
 
@@ -259,6 +282,7 @@ export default function POSPage() {
       return
     }
     const codeToSearch = code || currentInput
+    if (codeToSearch) cash.ensureOpen() // se tipeó o escaneó un código: sin caja abierta, se inicia sola
     if (codeToSearch === '000') {
       setShowFreePrice(true)
       setCurrentInput('')
@@ -439,6 +463,7 @@ export default function POSPage() {
       pricingMode: 'MANUAL',
       pendingProcessing: false,
     }
+    cash.ensureOpen()
     addToCart(freeProduct as any, 1)
     setShowFreePrice(false)
     setCurrentInput('')
@@ -580,12 +605,7 @@ export default function POSPage() {
           showNotification('No se pudieron cargar los medios de pago: reintentá en unos segundos para cobrar la deuda.', 'error')
           return false
         }
-        const r = await collectCredit({
-          customerId: creditCollection.customer.id,
-          clientId: getClientId(),
-          payments: toCollectPayments(collect),
-          expectedDebt: creditCollection.debt,
-        })
+        const r = await submitCreditCollection(toCollectPayments(collect))
         if (!r.success) {
           showNotification(r.error, 'error')
           return false
@@ -682,6 +702,41 @@ export default function POSPage() {
     handleCloseProductsModal()
   }
 
+  // Iniciar caja (tecla I)
+  const handleOpenCashModal = () => {
+    if (!cash.active) {
+      showNotification(NO_OPEN_PERMISSION_MESSAGE, 'error')
+      return
+    }
+    if (cash.open || cash.opening) {
+      showNotification(ALREADY_OPEN_MESSAGE, 'info')
+      return
+    }
+    void cash.refresh() // por si cambió el fondo propuesto
+    setOpenCash({ isOpen: true, input: '' })
+  }
+
+  const handleCloseCashModal = () => setOpenCash({ isOpen: false, input: '' })
+
+  const handleConfirmOpenCash = () => {
+    const amount = parseCashAmount(openCash.input)
+    if (amount === null) {
+      showNotification('Revisá el fondo inicial: el monto no es válido.', 'error')
+      setOpenCash({ isOpen: true, input: '' })
+      return
+    }
+    handleCloseCashModal()
+    void cash.openManual(amount)
+  }
+
+  // Cerrar sesión con un cierre pendiente: se pregunta antes (el borrador no se pierde).
+  const handleLogout = () => {
+    if (cash.pendingClosing && !window.confirm('Tenés un cierre de caja pendiente. No se pierde: lo retomás cuando vuelvas a iniciar sesión. ¿Cerrar sesión igual?')) {
+      return
+    }
+    logout()
+  }
+
   // Payment handlers
   const handlePaymentComplete = async (
     saleCompleted: boolean, 
@@ -726,6 +781,16 @@ export default function POSPage() {
       handleWeightKey(weightEntry, key)
       return
     }
+    if (openCash.isOpen && cash.enabled) {
+      if (key === 'Escape') handleCloseCashModal()
+      else if (key === 'Enter') handleConfirmOpenCash()
+      else setOpenCash(prev => ({ ...prev, input: typeCashAmount(prev.input, key) }))
+      return
+    }
+    if (closingWizard.isOpen) {
+      closingWizard.pressKey(key)
+      return
+    }
     if (showOutboxList) {
       if (key === 'Escape' || key === 'Tab') setShowOutboxList(false)
       return
@@ -736,11 +801,17 @@ export default function POSPage() {
       else if (key === 'ArrowDown' || key === '2') mpListRef.current?.scrollBy({ top: 120 })
       return
     }
+    // TAB: con el control de caja, el resumen es el de la caja actual; sin él, el del día (como siempre).
     if (key === 'Tab') {
-      setShowDailySummary(prev => !prev)
+      if (cash.active) cashPanel.toggle()
+      else setShowDailySummary(prev => !prev)
       return
     }
-    if (showDailySummary) {
+    if (cashPanel.isOpen) {
+      cashPanel.pressKey(key)
+      return
+    }
+    if (showDailySummary && !cash.active) {
       if (key === 'Escape') setShowDailySummary(false)
       return
     }
@@ -986,6 +1057,9 @@ export default function POSPage() {
       setShowMpTransactions(true)
     } else if (key === 'c' || key === 'C') {
       handleOpenClientsModal()
+    } else if (key === 'i' || key === 'I') {
+      // Iniciar caja: solo con el control activo, sin modal abierto y con el campo vacío
+      if (cash.enabled && mode === 'code' && !currentInput && !paymentState.showPaymentModal) handleOpenCashModal()
     } else if (key === '/') {
       handleOpenProductsModal()
     } else if (key === '*') {
@@ -1116,6 +1190,15 @@ export default function POSPage() {
               </button>
               </>
             )}
+            {cash.active && (
+              <CashStatusBadge
+                open={cash.open}
+                pendingClosing={cash.pendingClosing}
+                warningHours={cashConfig.openWarningHours}
+                onPendingClick={cashPanel.resumePending}
+                blind={!cashConfig.showExpected}
+              />
+            )}
             <ThemeToggle />
           </div>
         </div>
@@ -1186,7 +1269,7 @@ export default function POSPage() {
       {/* Keyboard Guide - Fixed at bottom */}
       <div className="pos-header flex-shrink-0" style={{ borderTop: '1px solid var(--pos-line)', borderBottom: 0 }}>
         <div className="max-w-7xl mx-auto px-4 py-3">
-          <KeyboardGuide variant="main" onKeyPress={handleKeyPress} />
+          <KeyboardGuide variant="main" onKeyPress={handleKeyPress} showCash={cash.enabled} />
         </div>
       </div>
 
@@ -1266,9 +1349,27 @@ export default function POSPage() {
       />
 
       <DailySummaryModal
-        show={showDailySummary}
+        show={showDailySummary && !cash.active}
         onClose={() => setShowDailySummary(false)}
       />
+
+      <CashSummaryModal
+        show={cashPanel.isOpen}
+        open={cash.open}
+        pendingClosing={cash.pendingClosing}
+        summary={cashPanel.summary}
+        warningHours={cashConfig.openWarningHours}
+        canClose={cash.canClose}
+        blind={!cashConfig.showExpected}
+        armed={cashPanel.armed}
+        busy={cash.closingBusy}
+        scrollRef={cashPanel.scrollRef}
+        onFinish={() => void cashPanel.finish()}
+        onResume={cashPanel.resumePending}
+        onClose={cashPanel.close}
+      />
+
+      <CashClosingWizard wizard={closingWizard} />
 
       <MpTransactionsModal show={showMpTransactions} listRef={mpListRef} />
       <OutboxListModal
@@ -1279,6 +1380,16 @@ export default function POSPage() {
       />
 
       <WeightEntryModal state={weightEntry} onKeyPress={handleKeyPress} />
+
+      <OpenCashModal
+        show={openCash.isOpen && cash.enabled}
+        input={openCash.input}
+        suggested={cash.suggestedOpeningAmount}
+        pendingClosing={cash.pendingClosing}
+        onConfirm={handleConfirmOpenCash}
+        onCancel={handleCloseCashModal}
+        onKeyPress={handleKeyPress}
+      />
 
       <FreePriceModal
         show={showFreePrice}
@@ -1309,7 +1420,7 @@ export default function POSPage() {
       {/* Notification */}
       <Notification notification={notification} />
 
-      <SubscriptionBlockedScreen isOpen={subscription.blocked} onRetry={() => void subscription.refresh()} onLogout={logout} />
+      <SubscriptionBlockedScreen isOpen={subscription.blocked} onRetry={() => void subscription.refresh()} onLogout={handleLogout} />
 
       {/* Loading overlay for processing sales */}
       <Modal isOpen={isProcessing} onClose={() => {}} hideClose closeOnEsc={false} size="xs" accent="primary">

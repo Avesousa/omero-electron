@@ -23,6 +23,7 @@ import {
 import { completeSale } from './completeSale'
 import { Keypad } from './Keypad'
 import { MercadoPagoQrView } from './MercadoPagoQrView'
+import { SaleDoneOverlay } from './SaleDoneOverlay'
 import { useBusinessName } from './useBusinessName'
 import { usePaymentMethods } from './usePaymentMethods'
 
@@ -47,6 +48,7 @@ export function CheckoutScreen() {
   const [input, setInput] = useState('')
   const [qrAmount, setQrAmount] = useState<number | null>(null)
   const [completing, setCompleting] = useState(false)
+  const [done, setDone] = useState<{ total: number; change: number } | null>(null)
 
   const remaining = remainingAmount(total, lines)
   const method = useMemo(
@@ -56,10 +58,11 @@ export function CheckoutScreen() {
   const mpPaid = lines.some(l => l.kind === 'MERCADOPAGO')
   const cashId = methods.find(m => m.kind === 'CASH')?.id ?? null
 
-  // Al cambiar de medio o de saldo: efectivo arranca vacío (= justo), el resto con lo que falta.
+  // Al cambiar de medio o de saldo el importe arranca vacío: se escribe o se elige uno de los montos de abajo.
+  // (En efectivo, vacío = el importe justo.)
   const methodKey = method?.id
   useEffect(() => {
-    setInput(method && method.kind !== 'CASH' ? amountToKeypad(remaining) : '')
+    setInput('')
   }, [methodKey, remaining])
 
   const isCash = method?.kind === 'CASH'
@@ -77,7 +80,7 @@ export function CheckoutScreen() {
     setCompleting(true)
     try {
       await completeSale({ clientId, items, total, lines: finalLines })
-      navigate('/vender', { replace: true })
+      setDone({ total, change: computeChange(total, finalLines) })
     } catch {
       failure()
       toast('No se pudo guardar la venta. Probá de nuevo.', 'error')
@@ -147,6 +150,10 @@ export function CheckoutScreen() {
     }
   }
 
+  if (done) {
+    return <SaleDoneOverlay total={done.total} change={done.change} onClose={() => navigate('/vender', { replace: true })} />
+  }
+
   if (items.length === 0 && !completing) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
@@ -191,11 +198,11 @@ export function CheckoutScreen() {
 
         {/* Pagos ya cargados */}
         {lines.length > 0 && (
-          <ul className="mt-2 flex flex-wrap justify-center gap-2">
+          <ul className="no-scrollbar -mx-4 mt-2 flex snap-x gap-2 overflow-x-auto px-4 pb-1" aria-label="Pagos cargados">
             {lines.map(l => (
               <li
                 key={l.methodId}
-                className="flex items-center gap-2 rounded-full py-1.5 pl-3 pr-1.5 text-sm font-semibold text-white"
+                className="flex shrink-0 snap-start items-center gap-2 rounded-full py-1.5 pl-3 pr-1.5 text-sm font-semibold whitespace-nowrap text-white"
                 style={{ backgroundColor: paymentColor(l.color).bg }}
               >
                 {l.name} {formatMoney(l.amount)}
@@ -220,7 +227,7 @@ export function CheckoutScreen() {
         )}
 
         {/* Medios de pago */}
-        <section className="mt-4 grid grid-cols-2 gap-2">
+        <section className="no-scrollbar -mx-4 mt-3 flex snap-x gap-2 overflow-x-auto px-4 py-2" aria-label="Medios de pago">
           {methods.map(m => {
             const c = paymentColor(m.color)
             const selected = method?.id === m.id
@@ -235,7 +242,7 @@ export function CheckoutScreen() {
                   pickMethod(m)
                 }}
                 className={clsx(
-                  'flex min-h-16 flex-col items-start justify-center rounded-2xl px-4 py-2 text-left transition active:scale-[0.97]',
+                  'flex min-h-16 min-w-32 max-w-48 shrink-0 snap-start flex-col items-start justify-center rounded-2xl px-4 py-2 text-left transition active:scale-[0.97]',
                   selected ? 'ring-4 ring-offset-2 ring-offset-canvas' : 'opacity-75',
                   disabled && 'opacity-30',
                 )}
@@ -245,7 +252,7 @@ export function CheckoutScreen() {
                   {m.kind === 'MERCADOPAGO' && <QrCode size={18} />}
                   {m.name}
                 </span>
-                {desc && <span className="text-xs opacity-85">{desc}</span>}
+                {desc && <span className="line-clamp-1 text-xs opacity-85">{desc}</span>}
               </button>
             )
           })}
@@ -266,7 +273,7 @@ export function CheckoutScreen() {
               </p>
             )}
 
-            <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
+            <div className="no-scrollbar -mx-4 mt-2 flex snap-x gap-2 overflow-x-auto px-4 pb-1" aria-label="Montos rápidos">
               {(isCash ? quickCashAmounts(remaining) : [remaining]).map((v, i) => (
                 <button
                   key={v}
@@ -275,7 +282,7 @@ export function CheckoutScreen() {
                     tap()
                     setInput(amountToKeypad(v))
                   }}
-                  className="min-h-11 shrink-0 rounded-xl bg-muted-strong px-4 text-sm font-semibold text-ink active:bg-muted-stronger"
+                  className="min-h-11 shrink-0 snap-start rounded-xl bg-muted-strong px-4 text-sm font-semibold whitespace-nowrap text-ink active:bg-muted-stronger"
                 >
                   {i === 0 ? `Justo ${formatMoney(v)}` : formatMoney(v)}
                 </button>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { apiFetch } from '@/lib/apiClient'
+import { sendWithCash, type CashLink } from '@/lib/cash/movementLink'
 import { formatMoney } from '@/lib/money'
 
 interface ExpenseState {
@@ -8,7 +9,11 @@ interface ExpenseState {
   isProcessing: boolean
 }
 
-export const useExpenses = (showNotification?: (message: string, type: 'success' | 'error' | 'info') => void) => {
+export const useExpenses = (
+  showNotification?: (message: string, type: 'success' | 'error' | 'info') => void,
+  /** Caja en la que se registra el gasto (solo con el control de caja activo). */
+  cash?: CashLink,
+) => {
   const [expenseState, setExpenseState] = useState<ExpenseState>({
     showExpenseModal: false,
     amount: '',
@@ -51,14 +56,15 @@ export const useExpenses = (showNotification?: (message: string, type: 'success'
     setExpenseState(prev => ({ ...prev, isProcessing: true }))
 
     try {
-      const result = await apiFetch<unknown>('/api/expenses', {
+      const result = await sendWithCash(cash, fields => apiFetch<unknown>('/api/expenses', {
         method: 'POST',
         body: JSON.stringify({
           description: 'Gasto general',
           amount: amountValue,
-          type: 'GENERAL'
+          type: 'GENERAL',
+          ...fields
         })
-      })
+      }))
 
       if (result.success) {
         if (showNotification) {

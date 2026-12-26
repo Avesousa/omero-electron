@@ -23,6 +23,7 @@
     "verify:native": "node scripts/verify-native.mjs",
     "verify:safestorage": "tsc && electron scripts/verify-safestorage.cjs",
     "mobile:apk": "npm --prefix mobile run apk:prueba",
+    "mobile:aab": "npm --prefix mobile run aab:tienda",
     "mobile:ios": "npm --prefix mobile run ios:testflight",
     "mobile:ios:archivo": "npm --prefix mobile run ios:archivo"
   },

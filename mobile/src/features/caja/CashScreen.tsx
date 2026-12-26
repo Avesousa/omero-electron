@@ -1,5 +1,5 @@
 import { RefreshCw } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { cashSessionLabel, openTooLong, sinceLabel } from '../../domain/cash/format'
 import { failure } from '../../native/haptics'
 import { loadCashSession, startClosing, useCashSession } from '../../state/cashSession'
@@ -12,6 +12,7 @@ import { DailySummaryCard } from './DailySummaryCard'
 import { OpenCashFlow } from './OpenCashFlow'
 import { Card, Notice } from './parts'
 import { useCashSummary } from './useCashSummary'
+import type { CashSession } from '../../domain/cash/types'
 
 const FALLBACK_NOTE: Record<'disabled' | 'unavailable' | 'no-permission', string> = {
   disabled: 'Este negocio no usa apertura y cierre de caja. Acá ves las ventas del día.',
@@ -44,10 +45,16 @@ export function CashScreen() {
   }
 
   // El cierre (EN_CIERRE) se puede dejar y retomar: el borrador queda guardado en el celular.
-  if (wizardOpen && pendingClosing) {
+  // Al confirmar, la caja deja de estar "en cierre" y pendingClosing pasa a null: el asistente se queda con la sesión
+  // que abrió para poder mostrar el aviso de caja cerrada hasta que se toque Listo.
+  const wizardSession = useRef<CashSession | null>(null)
+  if (!wizardOpen) wizardSession.current = null
+  else if (pendingClosing) wizardSession.current = pendingClosing
+
+  if (wizardOpen && wizardSession.current) {
     return (
       <ClosingWizard
-        session={pendingClosing}
+        session={wizardSession.current}
         config={config}
         onExit={() => setWizardOpen(false)}
         onDone={() => {
