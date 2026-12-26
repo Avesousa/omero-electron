@@ -1,8 +1,10 @@
 import { STRINGS } from '../../constants/strings'
 
 interface KeyboardGuideProps {
-  variant?: 'main' | 'payment' | 'delete' | 'expense' | 'products' | 'clients' | 'collect' | 'customer'
+  variant?: 'main' | 'payment' | 'delete' | 'expense' | 'products' | 'clients' | 'collect' | 'customer' | 'cash'
   onKeyPress?: (key: string) => void
+  /** Control de caja activo: la guía principal suma «I · Iniciar caja». */
+  showCash?: boolean
 }
 
 // Mapea el símbolo visual al valor real que recibe handleKeyPress
@@ -57,6 +59,12 @@ const GUIDES: Record<NonNullable<KeyboardGuideProps['variant']>, GuideKey[]> = {
     { key: 'Esc', label: 'Cancelar', tone: 'gray' },
     { key: '⌫', label: STRINGS.KEY_BACKSPACE, tone: 'red' },
   ],
+  cash: [
+    { key: '0-9', label: 'Monto', tone: 'blue' },
+    { key: 'Enter', label: 'Iniciar', tone: 'green' },
+    { key: 'Esc', label: 'Cancelar', tone: 'gray' },
+    { key: '⌫', label: STRINGS.KEY_BACKSPACE, tone: 'red' },
+  ],
   main: [
     { key: '+', label: STRINGS.KEY_ADD, tone: 'green' },
     { key: 'Enter', label: 'Cobrar', tone: 'orange' },
@@ -72,8 +80,13 @@ const GUIDES: Record<NonNullable<KeyboardGuideProps['variant']>, GuideKey[]> = {
   ],
 }
 
-export const KeyboardGuide = ({ variant = 'main', onKeyPress }: KeyboardGuideProps) => {
-  const keys = GUIDES[variant]
+const CASH_KEY: GuideKey = { key: 'I', label: 'Iniciar caja', tone: 'green' }
+
+export const KeyboardGuide = ({ variant = 'main', onKeyPress, showCash = false }: KeyboardGuideProps) => {
+  // «I» va antes de Esc y ⌫, junto al resto de las acciones.
+  const keys = showCash && variant === 'main'
+    ? GUIDES.main.flatMap(k => (k.key === 'Esc' ? [CASH_KEY, k] : [k]))
+    : GUIDES[variant]
 
   const handleClick = (key: string) => {
     if (!onKeyPress) return

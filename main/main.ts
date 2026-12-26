@@ -14,7 +14,7 @@ import { readSavedTheme, THEME_BACKGROUND } from './ui-prefs'
 import { autoUpdater } from 'electron-updater'
 
 // Modo "solo avisar": SIN firma de código no instalamos updates en silencio (Gatekeeper/SmartScreen
-// bloquearían el instalador nuevo igual que el actual). Solo consultamos el feed de GitHub Releases
+// bloquearían el instalador nuevo igual que el actual). Solo consultamos el feed genérico
 // (app-update.yml embebido por electron-builder, ver electron-builder.config.ts) y avisamos al
 // renderer para que el cajero se baje el instalador nuevo a mano. Reactivar autoDownload +
 // quitAndInstall() el día que haya certificado.
@@ -28,12 +28,14 @@ autoUpdater.on('update-available', (info) => {
   electronLogger.info(`auto-updater: update available (${info.version})`)
   mainWindow?.webContents.send('omero:update-available', {
     version: info.version,
-    url: `https://github.com/Avesousa/omero-electron/releases/tag/v${info.version}`
+    url: process.platform === 'darwin'
+      ? 'https://downloads.omero.ar/pos/omero-pos.dmg'
+      : 'https://downloads.omero.ar/pos/omero-pos-setup.exe'
   })
 })
 
 autoUpdater.on('error', (err) => {
-  // Sin conexión / rate limit de GitHub / etc.: nunca debe interrumpir el POS.
+  // Sin conexión / feed inalcanzable / etc.: nunca debe interrumpir el POS.
   electronLogger.warn(`auto-updater: check failed — ${err}`)
 })
 

@@ -14,6 +14,8 @@
 import { useState } from 'react'
 import type { CartItem } from '../types'
 import { apiFetch } from '@/lib/apiClient'
+import { sendWithCash, type CashLink } from '@/lib/cash/movementLink'
+import type { CashMovementFields } from '@/lib/cash/types'
 import { creditError } from '@/lib/creditErrors'
 import type { QuantityUnit } from '@/lib/quantity'
 import { isWeightLine, lineStockQuantity } from '../lib/cartLines'
@@ -41,7 +43,7 @@ export interface SalePayloadItem {
  * `cashAmount`/`mpAmount` (formato viejo) y `payments` (por medio, formato nuevo) viajan juntos: el backend nuevo usa
  * `payments`; un backend anterior sigue leyendo efectivo/MP. Ver `buildSalePayments`.
  */
-export interface SalePayload extends SalePaymentsPayload {
+export interface SalePayload extends SalePaymentsPayload, CashMovementFields {
   items: SalePayloadItem[]
   change: number
   /** Cliente al que se le fía: solo viaja si algún pago es del medio Crédito. */
@@ -90,7 +92,10 @@ export function buildSalePayload(items: CartItem[], payments: PaymentLine[], cha
   }
 }
 
-export const useSales = () => {
+export const useSales = (
+  /** Caja en la que se registra la venta (solo con el control de caja activo). */
+  cash?: CashLink,
+) => {
   const [isProcessing, setIsProcessing] = useState(false)
 
   const createSale = async (
@@ -102,10 +107,11 @@ export const useSales = () => {
   ): Promise<SaleResult> => {
     setIsProcessing(true)
     try {
-      const result = await apiFetch<{ queued?: boolean } | null>('/api/sales', {
+      const payload = buildSalePayload(items, payments, change, customerId)
+      const result = await sendWithCash(cash, fields => apiFetch<{ queued?: boolean } | null>('/api/sales', {
         method: 'POST',
-        body: JSON.stringify(buildSalePayload(items, payments, change, customerId)),
-      })
+        body: JSON.stringify({ ...payload, ...fields }),
+      }))
       if (result.success) {
         return { success: true, sale: result.data, queued: result.data?.queued === true }
       }

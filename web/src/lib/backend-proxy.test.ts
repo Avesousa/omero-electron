@@ -187,6 +187,22 @@ describe('response', () => {
     expect(res.headers.getSetCookie()).toEqual(['a=1; Path=/', 'b=2; Path=/'])
   })
 
+  it('en /api/auth/* reenvía Cookie y el Set-Cookie HttpOnly de omero_refresh', async () => {
+    const issued = 'omero_refresh=tok; Path=/api/auth; HttpOnly; Secure; SameSite=Strict; Max-Age=604800'
+    fetchMock.mockResolvedValueOnce(new Response('{"success":true}', {
+      status: 200,
+      headers: { 'Set-Cookie': issued, 'Content-Type': 'application/json' },
+    }))
+    const res = await proxyToBackend(new Request('http://localhost:3000/api/auth/refresh', {
+      method: 'POST',
+      headers: { Cookie: 'omero_refresh=prev; omero_session=jwt', 'X-Omero-Refresh': '1', 'Content-Type': 'application/json' },
+      body: '{}',
+    }))
+    expect(lastCall().headers.get('cookie')).toBe('omero_refresh=prev; omero_session=jwt')
+    expect(lastCall().headers.get('x-omero-refresh')).toBe('1')
+    expect(res.headers.getSetCookie()).toEqual([issued])
+  })
+
   it('SSE: fuerza no-cache/no-transform y desactiva el buffering', async () => {
     fetchMock.mockResolvedValueOnce(new Response('data: hola\n\n', { headers: { 'Content-Type': 'text/event-stream; charset=utf-8' } }))
     const res = await proxyToBackend(new Request('http://localhost:3000/api/mercadopago/events'))

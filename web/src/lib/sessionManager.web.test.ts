@@ -86,9 +86,9 @@ describe('renovación de sesión', () => {
     vi.unstubAllGlobals()
   })
 
-  it('setSession guarda el refresh token y la cookie-señal', () => {
+  it('setSession marca la sesión renovable (cookie-señal) y NO escribe el refresh en localStorage', () => {
     setSession(makeJwt(3600), user, 'rt-1')
-    expect(localStorage.getItem('omero_refresh_token')).toBe('rt-1')
+    expect(localStorage.getItem('omero_refresh_token')).toBeNull()
     expect(document.cookie).toContain('omero_has_refresh=1')
   })
 
@@ -98,18 +98,31 @@ describe('renovación de sesión', () => {
     expect(getSessionUser()).toEqual(user)
   })
 
-  it('renueva, ROTA el refresh token y reescribe la cookie', async () => {
+  it('renueva con cookie (credentials + X-Omero-Refresh) y acepta respuesta sin refreshToken', async () => {
     setSession(makeJwt(10), user, 'rt-1')
     const nuevo = makeJwt(3600)
-    fetchMock.mockResolvedValue(refreshResponse({ success: true, data: { accessToken: nuevo, refreshToken: 'rt-2', expiresIn: 3600 } }))
+    fetchMock.mockResolvedValue(refreshResponse({ success: true, data: { accessToken: nuevo, expiresIn: 3600 } }))
 
     const r = await refreshSession()
 
     expect(r).toEqual({ ok: true })
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ refreshToken: 'rt-1' })
-    expect(localStorage.getItem('omero_refresh_token')).toBe('rt-2')
+    const init = fetchMock.mock.calls[0][1] as RequestInit
+    expect(init.credentials).toBe('same-origin')
+    expect((init.headers as Record<string, string>)['X-Omero-Refresh']).toBe('1')
+    expect(JSON.parse(String(init.body))).toEqual({})
+    expect(localStorage.getItem('omero_refresh_token')).toBeNull()
     expect(getAuthToken()).toBe(nuevo)
     expect(document.cookie).toContain(`omero_session=${nuevo}`)
+  })
+
+  it('migra un omero_refresh_token legacy: lo manda UNA vez y lo borra', async () => {
+    setSession(makeJwt(10), user, true)
+    localStorage.setItem('omero_refresh_token', 'legacy-rt')
+    fetchMock.mockResolvedValue(refreshResponse({ accessToken: makeJwt(3600) }))
+
+    expect(await refreshSession()).toEqual({ ok: true })
+    expect(JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body))).toEqual({ refreshToken: 'legacy-rt' })
+    expect(localStorage.getItem('omero_refresh_token')).toBeNull()
   })
 
   it('single-flight: llamadas simultáneas hacen un solo request', async () => {
@@ -160,8 +173,20 @@ describe('renovación de sesión', () => {
 
     expect(r).toEqual({ ok: false, reason: 'network' })
     expect(fetchMock).toHaveBeenCalledTimes(1 + REFRESH_RETRY_DELAYS_MS.length)
-    expect(localStorage.getItem('omero_refresh_token')).toBe('rt-1')
+    expect(localStorage.getItem('omero_refresh_token')).toBeNull()
+    expect(document.cookie).toContain('omero_has_refresh=1')
     expect(getSessionUser()).toEqual(user)
+  })
+
+  it('un fallo de red en la migración NO borra el token legacy', async () => {
+    setSession(makeJwt(10), user, true)
+    localStorage.setItem('omero_refresh_token', 'legacy-rt')
+    fetchMock.mockRejectedValue(new TypeError('network'))
+
+    const p = refreshSession()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(await p).toEqual({ ok: false, reason: 'network' })
+    expect(localStorage.getItem('omero_refresh_token')).toBe('legacy-rt')
   })
 
   it('un fallo de red que se recupera en el reintento renueva', async () => {
@@ -261,6 +286,19 @@ describe('renovación de sesión', () => {
       window.dispatchEvent(new Event('focus'))
       await vi.advanceTimersByTimeAsync(0)
       expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('BroadcastChannel: otra pestaña que cierra sesión dispara el cierre local', async () => {
+      const original = window.location
+      Object.defineProperty(window, 'location', { value: { href: '', pathname: '/login' }, writable: true, configurable: true })
+      setSession(makeJwt(3600), user, true)
+      startSessionRenewal()
+      const other = new BroadcastChannel('omero-session-sync')
+      other.postMessage({ state: 'cleared' })
+      await vi.advanceTimersByTimeAsync(0)
+      other.close()
+      expect(document.cookie).not.toContain('omero_has_refresh=1')
+      Object.defineProperty(window, 'location', { value: original, writable: true, configurable: true })
     })
   })
 })

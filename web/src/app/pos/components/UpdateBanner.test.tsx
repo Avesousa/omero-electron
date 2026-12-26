@@ -8,10 +8,10 @@ describe('<UpdateBanner />', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('con update: muestra la versión y linkea al Release', () => {
-    render(<UpdateBanner update={{ version: '1.2.3', url: 'https://github.com/Avesousa/omero-electron/releases/tag/v1.2.3' }} />)
+  it('con update: muestra la versión y linkea a la descarga directa', () => {
+    render(<UpdateBanner update={{ version: '1.2.3', url: 'https://downloads.omero.ar/pos/omero-pos-setup.exe' }} />)
     const link = screen.getByRole('link', { name: /1\.2\.3/ })
-    expect(link).toHaveAttribute('href', 'https://github.com/Avesousa/omero-electron/releases/tag/v1.2.3')
+    expect(link).toHaveAttribute('href', 'https://downloads.omero.ar/pos/omero-pos-setup.exe')
     expect(link).toHaveAttribute('target', '_blank')
   })
 

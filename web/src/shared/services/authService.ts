@@ -19,6 +19,7 @@ export const SESSION_ACTIVE = 'SESSION_ACTIVE'
 export async function postLogin(credentials: LoginRequest) {
   return apiFetch<LoginData>('/api/auth/login', {
     method: 'POST',
+    credentials: 'same-origin',
     body: JSON.stringify(credentials),
   })
 }
@@ -27,6 +28,7 @@ export async function postLogin(credentials: LoginRequest) {
 export async function postLoginKey(credentials: KeyLoginRequest) {
   return apiFetch<LoginData>('/api/auth/login-key', {
     method: 'POST',
+    credentials: 'same-origin',
     body: JSON.stringify(credentials),
   })
 }
@@ -36,6 +38,7 @@ export async function postLogout(refreshToken: string | null): Promise<void> {
   try {
     await apiFetch('/api/auth/logout', {
       method: 'POST',
+      credentials: 'same-origin',
       body: JSON.stringify(refreshToken ? { refreshToken } : {}),
     })
   } catch {

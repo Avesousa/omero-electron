@@ -4,6 +4,7 @@
   "description": "Omero POS — Electron desktop wrapper (Next local en localhost:3000, proxy al backend de Railway)",
   "main": "dist/main/main.js",
   "scripts": {
+    "validar": "bash scripts/validar.sh",
     "dev": "electron .",
     "dev:web": "npm --prefix web run dev",
     "copy:html": "cp main/splash.html dist/main/splash.html",
@@ -20,7 +21,11 @@
     "check": "npm run typecheck && npm run test:coverage",
     "fetch:native": "node scripts/fetch-native.mjs",
     "verify:native": "node scripts/verify-native.mjs",
-    "verify:safestorage": "tsc && electron scripts/verify-safestorage.cjs"
+    "verify:safestorage": "tsc && electron scripts/verify-safestorage.cjs",
+    "mobile:apk": "npm --prefix mobile run apk:prueba",
+    "mobile:aab": "npm --prefix mobile run aab:tienda",
+    "mobile:ios": "npm --prefix mobile run ios:testflight",
+    "mobile:ios:archivo": "npm --prefix mobile run ios:archivo"
   },
   "devDependencies": {
     "@types/node": "^24.13.6",

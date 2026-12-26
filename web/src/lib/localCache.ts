@@ -17,7 +17,7 @@ export function wipeLocalCatalogCache(): void {
 }
 
 /**
- * Cantidad de ventas/gastos guardados en esta caja que todavía no se subieron (desktop). 0 en web, sin sesión o si el
+ * Cantidad de operaciones (ventas, gastos, cobros y caja) guardadas en esta caja que todavía no se subieron (desktop). 0 en web, sin sesión o si el
  * servidor local no responde: el aviso de logout es best-effort y jamás debe impedir cerrar sesión.
  */
 export async function pendingOutboxCount(): Promise<number> {
@@ -33,8 +33,9 @@ export async function pendingOutboxCount(): Promise<number> {
 }
 
 export function logoutWarning(pending: number): string {
+  const one = pending === 1
   return (
-    `Hay ${pending} venta${pending !== 1 ? 's' : ''}/gasto${pending !== 1 ? 's' : ''} sin subir al servidor. ` +
-    'Cerrar sesión NO las borra: se suben cuando vuelvas a iniciar sesión con conexión. ¿Cerrar sesión igual?'
+    `Hay ${pending} ${one ? 'operación' : 'operaciones'} sin subir al servidor. ` +
+    `Cerrar sesión NO ${one ? 'la borra: se sube' : 'las borra: se suben'} cuando vuelvas a iniciar sesión con conexión. ¿Cerrar sesión igual?`
   )
 }

@@ -22,6 +22,7 @@ import type { EnqueueInput, OutboxType } from './types'
 export const MAX_BODY_BYTES = 1024 * 1024
 
 export interface Parsed {
+  /** Venta, gasto o cobro (las operaciones de caja las arma `cash-proxy`). */
   type: OutboxType
   payload: Record<string, unknown>
   /** Respuesta al POS (además de id:null/clientId/queued/createdAt). */
@@ -63,6 +64,17 @@ const money = (v: unknown, field: string, fallback?: number): number => {
   return v
 }
 const optString = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v : null)
+const optUuid = (v: unknown): string | null => (typeof v === 'string' && UUID.test(v) ? v.toLowerCase() : null)
+
+/**
+ * Caja en la que ocurrió el movimiento (contrato de caja §6). Un valor inválido se descarta en silencio: **nunca se
+ * rechaza una venta por la caja** (sin él, el backend lo asigna a la caja automática del día).
+ */
+function cashFields(body: Record<string, unknown>): { cashSessionId?: string; cashTerminalKey?: string } {
+  const cashSessionId = optUuid(body.cashSessionId)
+  const cashTerminalKey = optUuid(body.cashTerminalKey)
+  return { ...(cashSessionId ? { cashSessionId } : {}), ...(cashTerminalKey ? { cashTerminalKey } : {}) }
+}
 /** Un peso en kg con precisión de gramos (0.35, 1.005); 0.3505 no. */
 const hasAtMostThreeDecimals = (v: number): boolean => Math.abs(v * 1000 - Math.round(v * 1000)) < 1e-6
 
@@ -123,15 +135,23 @@ export function parseSale(body: Record<string, unknown>): Parsed {
     }
     customerId = body.customerId.toLowerCase()
   }
+  const cash = cashFields(body)
   const payload = {
     items,
+    ...cash,
     ...(customerId ? { customerId } : {}),
     cashAmount: money(body.cashAmount, 'cashAmount', 0),
     mpAmount: money(body.mpAmount, 'mpAmount', 0),
     ...(payments && payments.length > 0 ? { payments } : {}),
     change: money(body.change, 'change', 0),
   }
-  return { type: 'SALE', payload, echo: { total: items.reduce((s, i) => s + i.total, 0), items, ...(customerId ? { customerId } : {}) } }
+  const echo = {
+    total: items.reduce((s, i) => s + i.total, 0),
+    items,
+    ...(customerId ? { customerId } : {}),
+    ...(cash.cashSessionId ? { cashSessionId: cash.cashSessionId } : {}),
+  }
+  return { type: 'SALE', payload, echo }
 }
 
 const round2 = (n: number): number => Math.round(n * 100) / 100
@@ -180,24 +200,43 @@ export function parseCreditCollection(
     if (typeof body.clientId !== 'string' || !UUID.test(body.clientId)) throw new InvalidRequest('clientId inválido')
     clientId = body.clientId.toLowerCase()
   }
-  const payload = { customerId: customerId.toLowerCase(), payments, ...(expectedDebt !== null ? { expectedDebt } : {}) }
-  return { type: 'CREDIT_COLLECTION', payload, echo: { customerId: payload.customerId, amount: total, payments }, clientId }
+  const cash = cashFields(body)
+  const payload = { customerId: customerId.toLowerCase(), payments, ...(expectedDebt !== null ? { expectedDebt } : {}), ...cash }
+  const echo = {
+    customerId: payload.customerId,
+    amount: total,
+    payments,
+    ...(cash.cashSessionId ? { cashSessionId: cash.cashSessionId } : {}),
+  }
+  return { type: 'CREDIT_COLLECTION', payload, echo, clientId }
 }
 
-function parseExpense(body: Record<string, unknown>): Parsed {
+export function parseExpense(body: Record<string, unknown>): Parsed {
   const description = typeof body.description === 'string' ? body.description.trim() : ''
   if (!description) throw new InvalidRequest('La descripción es obligatoria')
   const amount = money(body.amount, 'amount')
   if (amount <= 0) throw new InvalidRequest('El monto debe ser mayor a 0')
   const productId = typeof body.productId === 'number' && Number.isFinite(body.productId) ? body.productId : null
+  const cash = cashFields(body)
+  const paymentMethodId = optUuid(body.paymentMethodId) // ausente = efectivo
   const payload = {
     description,
     amount,
     type: optString(body.type),
     businessId: optString(body.businessId),
     productId,
+    ...(paymentMethodId ? { paymentMethodId } : {}),
+    ...cash,
   }
-  return { type: 'EXPENSE', payload, echo: { description, amount, type: payload.type, businessId: payload.businessId } }
+  const echo = {
+    description,
+    amount,
+    type: payload.type,
+    businessId: payload.businessId,
+    ...(paymentMethodId ? { paymentMethodId } : {}),
+    ...(cash.cashSessionId ? { cashSessionId: cash.cashSessionId } : {}),
+  }
+  return { type: 'EXPENSE', payload, echo }
 }
 
 /**
@@ -246,6 +285,12 @@ export async function handleOutboxRequest(request: Request, type: OutboxType): P
   let row
   let inserted = true
   try {
+    // La caja pudo cambiar de id al sincronizar su apertura: el movimiento va a la caja vigente.
+    const sessionId = parsed.payload.cashSessionId
+    if (typeof sessionId === 'string') {
+      parsed.payload.cashSessionId = store.resolveCashSessionId(sessionId)
+      parsed.echo.cashSessionId = parsed.payload.cashSessionId
+    }
     const input: EnqueueInput = {
       type: parsed.type,
       payload: JSON.stringify(parsed.payload),
