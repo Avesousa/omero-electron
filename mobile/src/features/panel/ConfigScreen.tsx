@@ -1,18 +1,19 @@
 import { Fingerprint, LogOut, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { biometricAvailable, biometricEnabled, setBiometricEnabled, verifyBiometric } from '../native/biometric'
-import { outbox, useOutboxStatus } from '../outbox'
-import { refreshCatalog, useCatalog } from '../state/catalog'
-import { logout, useSession } from '../state/session'
-import { Button } from '../ui/Button'
-import { ThemeSwitch } from '../ui/ThemeSwitch'
-import { toast } from '../ui/Toast'
-import { AboutOmero } from './AboutOmero'
-import { PendingUploads } from './PendingUploads'
-import { Sheet } from './venta/components/Sheet'
+import { biometricAvailable, biometricEnabled, setBiometricEnabled, verifyBiometric } from '../../native/biometric'
+import { outbox, useOutboxStatus } from '../../outbox'
+import { refreshCatalog, useCatalog } from '../../state/catalog'
+import { logout } from '../../state/session'
+import { Button } from '../../ui/Button'
+import { ThemeSwitch } from '../../ui/ThemeSwitch'
+import { toast } from '../../ui/Toast'
+import { AboutOmero } from '../AboutOmero'
+import { PendingUploads } from '../PendingUploads'
+import { DeleteAccount } from './DeleteAccount'
+import { SubHeader } from './SubHeader'
+import { Sheet } from '../venta/components/Sheet'
 
-export function MenuScreen() {
-  const user = useSession(s => s.user)
+export function ConfigScreen() {
   const { products, refreshing } = useCatalog()
   const [bio, setBio] = useState<{ available: boolean; on: boolean }>({ available: false, on: false })
   useEffect(() => {
@@ -32,12 +33,9 @@ export function MenuScreen() {
     setBio(b => ({ ...b, on: !b.on }))
   }
   return (
-    <div className="flex flex-col gap-4 p-4">
-      <h1 className="px-1 pt-1 text-2xl font-bold">Ajustes</h1>
-      <div className="rounded-2xl bg-surface p-4 ring-1 ring-line">
-        <p className="font-semibold">{user?.name}</p>
-        <p className="text-sm text-ink-3">{user?.email}</p>
-      </div>
+    <div className="flex flex-col">
+      <SubHeader title="Configuración" />
+      <div className="flex flex-col gap-4 p-4">
       <PendingUploads />
       <div className="rounded-2xl bg-surface p-4 ring-1 ring-line">
         <p className="mb-3 text-sm font-medium text-ink-2">Apariencia</p>
@@ -60,7 +58,9 @@ export function MenuScreen() {
       <Button variant="ghost" big onClick={() => void askLogout()} className="flex items-center justify-center gap-2">
         <LogOut size={20} /> Cerrar sesión en esta caja
       </Button>
+      <DeleteAccount />
       <AboutOmero />
+      </div>
       {confirmLogout && (
         <Sheet title="Hay movimientos sin subir" onClose={() => setConfirmLogout(false)}>
           <p className="mb-4 text-sm text-ink-2">

@@ -3,7 +3,7 @@ import { biometricAvailable, biometricEnabled, biometricLabel, setBiometricEnabl
 import { Button } from '../../ui/Button'
 import { toast } from '../../ui/Toast'
 
-/** Después del primer ingreso: ofrece entrar con huella / Face ID la próxima vez (una sola vez; después, desde Ajustes). */
+/** Después del primer ingreso: ofrece entrar con huella / Face ID la próxima vez (una sola vez; después, desde Panel > Configuración). */
 export function BiometricOffer() {
   const [kind, setKind] = useState<BiometricKind | null>(null)
 

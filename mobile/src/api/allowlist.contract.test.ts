@@ -20,6 +20,8 @@ const POS_ALLOWLIST = [
   '/api/business/config',
   '/api/business/config/*',
   '/api/dashboard/daily-summary',
+  '/api/dashboard/overview',
+  '/api/account/deletion',
   '/api/mercadopago/qr-orders',
   '/api/mercadopago/qr-orders/*',
   '/api/mercadopago/qr-orders/*/cancel',

@@ -4,7 +4,9 @@ import { BiometricOffer } from '../features/auth/BiometricOffer'
 import { CashScreen } from '../features/caja/CashScreen'
 import { CheckoutScreen } from '../features/cobro/CheckoutScreen'
 import { LoginScreen } from '../features/auth/LoginScreen'
-import { MenuScreen } from '../features/MenuScreen'
+import { ConfigScreen } from '../features/panel/ConfigScreen'
+import { DashboardScreen } from '../features/panel/DashboardScreen'
+import { PanelScreen } from '../features/panel/PanelScreen'
 import { RegisterScreen } from '../features/auth/RegisterScreen'
 import { ProductsScreen } from '../features/venta/ProductsScreen'
 import { SaleScreen } from '../features/venta/SaleScreen'
@@ -52,7 +54,10 @@ export function App() {
             <Route path="/vender" element={<SaleScreen />} />
             <Route path="/productos" element={<ProductsScreen />} />
             <Route path="/caja" element={<CashScreen />} />
-            <Route path="/menu" element={<MenuScreen />} />
+            <Route path="/panel" element={<PanelScreen />} />
+            <Route path="/panel/configuracion" element={<ConfigScreen />} />
+            <Route path="/panel/dashboard" element={<DashboardScreen />} />
+            <Route path="/menu" element={<Navigate to="/panel" replace />} />
           </Route>
           {/* Cobro a pantalla completa, sin el menú de abajo. */}
           <Route path="/cobrar" element={<CheckoutScreen />} />

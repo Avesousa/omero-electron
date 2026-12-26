@@ -14,47 +14,74 @@ Capacitor 9 + React 18 + Vite + TypeScript + Tailwind 4. Reusa la lógica de dom
 
 ```bash
 cd mobile
-cp .env.example .env      # completá VITE_API_URL (sin claves)
+cp .env.example .env      # completá VITE_API_URL (sin claves), solo para npm run dev
 npm install               # .npmrc ya trae legacy-peer-deps
 npm run dev               # en el navegador (sin escáner ni huella)
 npm run check             # tipos + tests
 ```
 
-## Versiones de prueba para mandar a los probadores
+## Dos versiones: Omero Caja Beta y Omero Caja
 
-Nada de esto publica en Play Store ni en el App Store, y no usa GitHub Actions. Antes, en `mobile/.env`
-(copiado de `.env.example`), `VITE_API_URL` tiene que apuntar al backend de beta en https.
+| | Omero Caja Beta | Omero Caja |
+|---|---|---|
+| Para qué | probadores | las tiendas (cuando vos generes la release) |
+| Servidor | `.env.beta` (backend de develop) | `.env.produccion` (backend de prod) |
+| Android | `ar.omero.caja.beta` | `ar.omero.caja` |
+| iPhone | `ar.omero.caja.beta` | `ar.omero.caja` |
 
-### Android (APK)
+Se pueden tener instaladas las dos en el mismo celular. La beta muestra una etiqueta BETA en Panel > Configuración.
 
 ```bash
-npm run apk:clave         # una sola vez: crea la clave de prueba en ~/.omero/ (fuera del repo)
-npm run apk:prueba        # → release/omero-caja-<versión>-<build>.apk (y release/omero-caja-prueba.apk, el último)
+cp .env.beta.example .env.beta              # VITE_API_URL del backend de beta, en https
+cp .env.produccion.example .env.produccion  # VITE_API_URL del backend de producción, en https
 ```
 
-Desde la raíz de omero-electron también: `npm run mobile:apk`.
+Nada de esto publica en Play Store ni en el App Store, y no usa GitHub Actions.
+
+### Android
+
+```bash
+npm run apk:clave         # una sola vez: crea la clave en ~/.omero/ (fuera del repo)
+npm run apk:prueba        # Omero Caja Beta → release/omero-caja-beta-<versión>-<build>.apk
+npm run apk:produccion    # Omero Caja en APK, para instalar a mano
+npm run aab:tienda        # Omero Caja en AAB → release/omero-caja-<versión>-<build>.aab, el que se sube a Google Play
+```
+
+Desde la raíz de omero-electron también: `npm run mobile:apk` y `npm run mobile:aab`.
 
 - Necesita Node 24+, JDK 21 y el Android SDK (Android Studio).
-- Firma con la clave de prueba, así cada APK nuevo se instala encima del anterior sin perder datos. La contraseña
-  te la pide al armar (o la toma de `OMERO_KEYSTORE_PASSWORD`). Guardá una copia de la clave: si se pierde, los
-  probadores tienen que desinstalar para poner la nueva.
-- Sin clave también arma, con la firma de depuración de tu máquina, y avisa.
+- Firma con la clave de `android/keystore.properties`, así cada versión se instala encima de la anterior sin perder
+  datos. La contraseña te la pide al armar (o la toma de `OMERO_KEYSTORE_PASSWORD`). Guardá una copia de la clave:
+  si se pierde, hay que desinstalar para poner la nueva, y en Google Play hay que pedir un cambio de clave.
+- Para Google Play conviene activar la firma de apps de Google y usar esta clave como clave de subida.
+- El APK sin clave también arma, con la firma de depuración de tu máquina, y avisa. El AAB no: necesita la clave.
 - El APK se manda por WhatsApp, Drive o mail. El celular pide una vez permiso para "instalar apps desconocidas".
 
 ### iPhone (TestFlight)
 
 ```bash
 cp .env.ios.example .env.ios   # y completá APPLE_TEAM_ID
-npm run ios:archivo            # arma ios/App/build/OmeroCaja.xcarchive, sin subir nada
-npm run ios:testflight         # arma y sube el build a App Store Connect
+npm run ios:archivo                 # arma Omero Caja Beta sin subir nada
+npm run ios:testflight              # arma y sube Omero Caja Beta a TestFlight
+npm run ios:testflight:produccion   # arma y sube Omero Caja a TestFlight
 ```
 
 Desde la raíz de omero-electron también: `npm run mobile:ios`.
 
 - Solo en una Mac con Xcode (con tu cuenta de Apple Developer en Xcode > Settings > Accounts) y CocoaPods.
-- Una vez: crear la app "Omero Caja" en App Store Connect con el bundle `ar.omero.caja`.
+- Una vez: crear las dos apps en App Store Connect, "Omero Caja Beta" (`ar.omero.caja.beta`) y "Omero Caja"
+  (`ar.omero.caja`). El script pone el bundle y el nombre de cada una al armar.
 - Cada build de TestFlight dura 90 días. Los probadores internos lo ven al rato; para externos, el primer build pasa
   una revisión corta de Apple.
+
+## Panel
+
+La última pestaña es el Panel: Dashboard (solo para quien tiene el permiso de ver el dashboard) y Configuración
+(apariencia, huella, productos, borrar la cuenta, cerrar sesión y datos de la app). El dashboard usa
+`GET /api/dashboard/overview` con el período elegido y el anterior; sin conexión muestra lo último guardado y su hora.
+
+Borrar la cuenta (lo piden las dos tiendas) llama a `POST /api/account/deletion`: corta el acceso en el momento y deja
+el pedido para borrar los datos a los 30 días. Viene en la rama `feature/borrar-cuenta` de omero-backend.
 
 El backend tiene que aceptar el origen de la app: en Railway (beta) sumá `https://localhost` (Android) y
 `capacitor://localhost` (iPhone) a `CORS_ALLOWED_ORIGINS`.
@@ -77,7 +104,7 @@ chip Apple; probá el lector en un iPhone real.
 ## Tema claro u oscuro
 
 La app sigue el tema del celular, o queda siempre clara u oscura si se elige en el login (arriba a la derecha) o en
-Ajustes > Apariencia. Los colores son los del sistema de diseño de Omero y están en `src/index.css` como nombres por
+Panel > Configuración > Apariencia. Los colores son los del sistema de diseño de Omero y están en `src/index.css` como nombres por
 significado (`bg-surface`, `text-ink-2`, `ring-line`…): usá esos y no colores fijos como `bg-white` o `text-slate-500`.
 
 ## Estructura
