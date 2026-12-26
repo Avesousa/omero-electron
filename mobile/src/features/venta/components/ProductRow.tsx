@@ -6,13 +6,18 @@ import { formatStock, priceSuffix } from '../../../domain/quantity'
 import type { Product } from '../../../domain/types'
 import { useLongPress } from '../useLongPress'
 
-/** Fila de la lista de productos: tocar agrega 1; mantener apretado (o el botón) pide la cantidad. */
+/**
+ * Fila de la lista de productos: tocar agrega 1; mantener apretado (o el botón) pide la cantidad. En los pesables,
+ * tocar el nombre o el botón abre directo la carga del peso: no hace falta mantener apretado.
+ */
 export const ProductRow = memo(function ProductRow({ product, onAdd, onAddMany }: {
   product: Product
   onAdd(product: Product): void
   onAddMany(product: Product): void
 }) {
-  const press = useLongPress(() => onAdd(product), () => onAddMany(product))
+  const weighed = needsWeightEntry(product)
+  const longPress = useLongPress(() => onAdd(product), () => onAddMany(product))
+  const press = weighed ? { onClick: () => onAddMany(product) } : longPress
   const qp = toQuantityProduct(product)
   const out = product.stock <= 0
   return (
@@ -20,14 +25,14 @@ export const ProductRow = memo(function ProductRow({ product, onAdd, onAddMany }
       <div
         role="button"
         tabIndex={0}
-        aria-label={`Agregar ${product.name}`}
+        aria-label={weighed ? `Cargar el peso de ${product.name}` : `Agregar ${product.name}`}
         {...press}
-        onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && onAdd(product)}
+        onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && (weighed ? onAddMany(product) : onAdd(product))}
         className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 active:bg-muted"
       >
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1 truncate font-semibold">
-            {needsWeightEntry(product) && <Scale size={14} className="shrink-0 text-ink-4" />}
+            {weighed && <Scale size={14} className="shrink-0 text-ink-4" />}
             <span className="truncate">{product.name}</span>
           </p>
           <p className="truncate text-xs text-ink-3">
@@ -47,11 +52,11 @@ export const ProductRow = memo(function ProductRow({ product, onAdd, onAddMany }
       </div>
       <button
         type="button"
-        aria-label={`Agregar varias unidades de ${product.name}`}
+        aria-label={weighed ? `Cargar el peso de ${product.name}` : `Agregar varias unidades de ${product.name}`}
         onClick={() => onAddMany(product)}
         className="flex w-14 shrink-0 items-center justify-center text-brand active:bg-ok-soft"
       >
-        <ListPlus size={24} />
+        {weighed ? <Scale size={24} /> : <ListPlus size={24} />}
       </button>
     </li>
   )

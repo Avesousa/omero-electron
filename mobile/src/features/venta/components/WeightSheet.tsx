@@ -41,7 +41,7 @@ export function WeightSheet({ flow }: { flow: WeightEntryFlow }) {
         />
       )}
       {tab === 'KG' && (
-        <Segmented options={[['kg', 'Kilos'], ['g', 'Gramos']]} value={gramsMode ? 'g' : 'kg'} onChange={v => v !== (gramsMode ? 'g' : 'kg') && key('*')} />
+        <Segmented options={[['g', 'Gramos'], ['kg', 'Kilos']]} value={gramsMode ? 'g' : 'kg'} onChange={v => v !== (gramsMode ? 'g' : 'kg') && key('*')} />
       )}
 
       <div className="my-3 rounded-2xl bg-muted px-4 py-3 text-right">

@@ -17,7 +17,12 @@ import { availableStock, stockLabel } from './saleLogic'
 export function useWeightEntry() {
   const [state, setState] = useState<WeightEntryState | null>(null)
 
-  const open = useCallback((product: Product) => setState(openWeightEntry(product, loadWeightPrefs(product))), [])
+  const open = useCallback((product: Product) => {
+    // Si el teclado del celular estaba abierto (por ejemplo, en la búsqueda), se cierra para que se vea el teclado del peso.
+    const el = document.activeElement
+    if (el instanceof HTMLElement) el.blur()
+    setState(openWeightEntry(product, loadWeightPrefs(product)))
+  }, [])
 
   const openEdit = useCallback((line: CartItem) => {
     const product = findByCode(useCatalog.getState().products, line.code)

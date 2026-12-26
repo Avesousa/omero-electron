@@ -1,8 +1,7 @@
-import { RefreshCw, Search, ShoppingCart, X } from 'lucide-react'
-import { useCallback, useDeferredValue, useMemo, useState } from 'react'
+import { RefreshCw, Search, ShoppingCart, WifiOff, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { needsWeightEntry, unitPriceOfProduct } from '../../domain/cartLines'
-import { searchProducts } from '../../domain/catalog'
 import { formatMoney } from '../../domain/money'
 import type { Product } from '../../domain/types'
 import { tap } from '../../native/haptics'
@@ -13,21 +12,32 @@ import { useCheckout } from './checkout'
 import { ProductRow } from './components/ProductRow'
 import { QuantitySheet } from './components/QuantitySheet'
 import { WeightSheet } from './components/WeightSheet'
+import { PAGE_SIZE } from './productPages'
+import { useProductPages } from './useProductPages'
 import { useWeightEntry } from './useWeightEntry'
 
-/** Cuántos resultados se dibujan (con 5.000 productos la lista sigue fluida). */
-const LIMIT = 60
-
-/** Lista de productos con búsqueda: tocar agrega 1, mantener apretado agrega varios. */
+/**
+ * Lista de productos con búsqueda, de a 60: la página siguiente se pide al llegar abajo. Tocar agrega 1 y mantener
+ * apretado pide la cantidad; en los pesables, tocar abre directo la carga del peso.
+ */
 export function ProductsScreen() {
   const navigate = useNavigate()
-  const { products, refreshing, error } = useCatalog()
+  const { refreshing } = useCatalog()
   const { items, total } = useCheckout()
   const weight = useWeightEntry()
   const [query, setQuery] = useState('')
   const [adding, setAdding] = useState<Product | null>(null)
-  const deferred = useDeferredValue(query)
-  const results = useMemo(() => searchProducts(products, deferred, LIMIT), [products, deferred])
+  const list = useProductPages(query)
+  const sentinel = useRef<HTMLDivElement>(null)
+  const { loadMore } = list
+  useEffect(() => {
+    const el = sentinel.current
+    if (!el) return
+    // Se pide la página siguiente un poco antes de llegar al final, así no se ve el corte.
+    const io = new IntersectionObserver(entries => entries.some(e => e.isIntersecting) && loadMore(), { rootMargin: '600px 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [loadMore, list.items.length])
 
   const openWeight = weight.open
   const onAdd = useCallback((p: Product) => addProduct(p, 1, { openWeight, openFreePrice: () => {} }), [openWeight])
@@ -36,6 +46,7 @@ export function ProductsScreen() {
   const refresh = async () => {
     tap()
     const ok = await refreshCatalog()
+    list.reload()
     toast(ok ? 'Productos actualizados' : 'No se pudieron actualizar los productos', ok ? 'success' : 'error')
   }
 
@@ -72,24 +83,39 @@ export function ProductsScreen() {
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {products.length === 0 ? (
-          <Empty
-            title={refreshing ? 'Cargando productos…' : 'Todavía no hay productos'}
-            text={error ?? 'Tocá actualizar para traerlos del servidor.'}
-          />
-        ) : results.length === 0 ? (
-          <Empty title="Sin resultados" text={`No hay productos con “${deferred}”.`} />
+        {list.items.length === 0 ? (
+          list.loading ? (
+            <Empty title="Cargando productos…" text="" />
+          ) : query ? (
+            <Empty title="Sin resultados" text={`No hay productos con “${query.trim()}”.`} />
+          ) : (
+            <Empty title="Todavía no hay productos" text={list.error ?? 'Tocá actualizar para traerlos del servidor.'} />
+          )
         ) : (
           <>
-            <p className="px-4 py-2 text-xs text-ink-3">
-              {results.length === LIMIT ? `Primeros ${LIMIT} de ${products.length}. Escribí para afinar.` : `${results.length} productos`}
-              {' · '}Mantené apretado para agregar varios
+            <p className="flex items-center gap-1.5 px-4 py-2 text-xs text-ink-3">
+              {list.source === 'local' && <WifiOff size={12} className="shrink-0 text-warn" />}
+              <span>
+                {list.source === 'local' ? 'Sin conexión, con los guardados en el celular' : countLabel(list.items.length, list.total)}
+                {' · '}Mantené apretado para agregar varios
+              </span>
             </p>
             <ul className="divide-y divide-line-soft">
-              {results.map(p => (
+              {list.items.map(p => (
                 <ProductRow key={p.id} product={p} onAdd={onAdd} onAddMany={onAddMany} />
               ))}
             </ul>
+            <div ref={sentinel} className="flex min-h-16 items-center justify-center px-4 py-4 text-sm text-ink-3">
+              {list.loading ? (
+                'Cargando más…'
+              ) : list.error ? (
+                <button type="button" onClick={loadMore} className="font-semibold text-brand">
+                  {list.error}. Tocá para reintentar
+                </button>
+              ) : !list.hasMore && list.items.length > PAGE_SIZE ? (
+                'Eso es todo'
+              ) : null}
+            </div>
           </>
         )}
       </div>
@@ -125,6 +151,11 @@ export function ProductsScreen() {
       )}
     </div>
   )
+}
+
+function countLabel(shown: number, total: number | null): string {
+  if (total === null || total <= shown) return `${shown} ${shown === 1 ? 'producto' : 'productos'}`
+  return `${shown} de ${total} productos`
 }
 
 function Empty({ title, text }: { title: string; text: string }) {
