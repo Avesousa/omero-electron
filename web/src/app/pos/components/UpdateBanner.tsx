@@ -7,8 +7,8 @@ interface Props {
 
 /**
  * Aviso del header en DESKTOP cuando hay una versión nueva (ver useUpdateAvailable). Sin firma de
- * código no hay auto-instalación: el link abre la página del Release en GitHub para que el cajero
- * (o quien lo asista) baje el instalador nuevo a mano. Se puede cerrar; vuelve a aparecer si se
+ * código no hay auto-instalación: el link abre la descarga directa del instalador para que el cajero
+ * (o quien lo asista) lo baje a mano. Se puede cerrar; vuelve a aparecer si se
  * reinicia la app y la versión instalada sigue siendo vieja.
  */
 export function UpdateBanner({ update }: Props) {
@@ -21,7 +21,7 @@ export function UpdateBanner({ update }: Props) {
         href={update.url}
         target="_blank"
         rel="noopener noreferrer"
-        title="Abrir la página de descarga en GitHub"
+        title="Descargar el instalador de la nueva versión"
         className="pos-btn is-mp !px-3 !py-1 !text-sm !rounded-full hover:brightness-105"
       >
         Nueva versión {update.version} disponible — descargala

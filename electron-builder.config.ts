@@ -75,11 +75,14 @@ const config: Configuration = {
   // sepa dónde mirar (queda embebido como app-update.yml dentro del paquete) y para generar
   // latest.yml/latest-mac.yml junto al instalador. No dispara publicación automática: los scripts
   // `build:win`/`build:mac` corren con `--publish never`, así que `electron-builder` NUNCA sube nada
-  // a GitHub por su cuenta — el único paso que publica es el Release manual/CI (softprops/action-gh-release).
+  // por su cuenta — el CI publica por SSH/SCP al VPS de DonWeb (https://downloads.omero.ar/pos/).
+  // POS_UPDATE_URL lo fija installer.yml: .../pos/ en estable y .../pos/beta/ en prerelease.
+  // detectUpdateChannel: false para que un tag v1.2.0-beta.1 siga generando latest.yml /
+  // latest-mac.yml (el canal se separa por URL, no por el nombre beta.yml).
+  detectUpdateChannel: false,
   publish: {
-    provider: 'github',
-    owner: 'Avesousa',
-    repo: 'omero-electron'
+    provider: 'generic',
+    url: process.env.POS_UPDATE_URL || 'https://downloads.omero.ar/pos/'
   }
 }
 
