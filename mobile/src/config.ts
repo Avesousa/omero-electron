@@ -17,7 +17,7 @@ export const devicePlatform = (): string => Capacitor.getPlatform()
 export const OMERO_LINKS = {
   instagram: { label: '@omero.ar', url: 'https://www.instagram.com/omero.ar/' },
   // Página de la landing hecha para las apps: sin precios ni formas de pagar (lo piden las tiendas).
-  help: { label: 'Ayuda de Omero', url: 'https://www.omero.ar/desde-la-app' },
+  help: { label: 'Ayuda de Omero', url: 'https://www.omero.ar/mobile/soporte' },
   whatsapp: {
     label: 'Soporte por WhatsApp',
     url: `https://wa.me/5491178170739?text=${encodeURIComponent('Hola, necesito ayuda con Omero Caja')}`,
