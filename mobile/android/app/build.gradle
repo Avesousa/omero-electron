@@ -17,6 +17,10 @@ def hasReleaseSigning = keystorePath && System.getenv('OMERO_KEYSTORE_PASSWORD')
 
 android {
     namespace = "ar.omero.caja"
+    // AGP 9 trae apagados los resValue: cada versión (beta / produccion) pone su nombre con resValue.
+    buildFeatures {
+        resValues = true
+    }
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "ar.omero.caja"
